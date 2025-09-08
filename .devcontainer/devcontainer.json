@@ -3,9 +3,8 @@
 {
 	"name": "VBDF Workspace",
 	"image": "ros-one-x11:cpu",
-  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
-  "workspaceFolder": "/workspace",
-  "mounts": [{ "source": "/home/rbharadwaj/Documents/programming/dotfiles", "target": "/home/ubuntu/dotfiles", "type": "bind" }],
+  "workspaceMount": "source=${localWorkspaceFolder},target=/home/ubuntu/workspace,type=bind",
+  "workspaceFolder": "/home/ubuntu/", // Since we have various other workspaces in this directory
   "containerEnv": {
     "DISPLAY": "${localEnv:DISPLAY}"
   },
