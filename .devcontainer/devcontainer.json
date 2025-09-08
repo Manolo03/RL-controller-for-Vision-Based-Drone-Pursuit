@@ -1,0 +1,36 @@
+// For format details, see https://aka.ms/devcontainer.json. For config options, see the README at:
+// https://github.com/microsoft/vscode-dev-containers/tree/v0.241.1/containers/python-3
+{
+	"name": "VBDF Workspace",
+	"image": "ros-one-x11:cpu",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "workspaceFolder": "/workspace",
+  "mounts": [{ "source": "/home/rbharadwaj/Documents/programming/dotfiles", "target": "/home/ubuntu/dotfiles", "type": "bind" }],
+  "containerEnv": {
+    "DISPLAY": "${localEnv:DISPLAY}"
+  },
+  "runArgs": [
+    "--network=host",
+    "-v",
+    "/tmp/.X11-unix:/tmp/.X11-unix",
+    "-p=5678:5678"
+  ],
+  "privileged": false,
+	// Use 'forwardPorts' to make a list of ports inside the container available locally.
+	"forwardPorts": [],
+	// Use 'postCreateCommand' to run commands after the container is created.
+	"postCreateCommand": "bash ./.devcontainer/post-create.sh",
+	// Comment out to connect as root instead. More info: https://aka.ms/vscode-remote/containers/non-root.
+	"remoteUser": "ubuntu",
+	"features": {
+		"ghcr.io/devcontainers/features/git:1": {},
+		"ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/duduribeiro/devcontainer-features/neovim:1": { "version": "nightly" },
+    "ghcr.io/duduribeiro/devcontainer-features/tmux:1": {},
+    "ghcr.io/devcontainers/features/node:1": {},
+    "ghcr.io/jayree/devcontainer-features/npm-registry:1": {},
+    "ghcr.io/nils-geistmann/devcontainers-features/zsh:0": {}
+	},
+	// Configure tool-specific properties.
+	"customizations": {}
+}
