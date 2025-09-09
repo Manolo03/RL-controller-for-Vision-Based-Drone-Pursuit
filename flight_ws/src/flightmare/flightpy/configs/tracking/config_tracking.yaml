@@ -8,14 +8,14 @@ main:
   # Type of policy network to use. Options are MLP, CNN, CNN_LSTM, MLP_random
   policy_net: MLP_random
 
-  # Number of threads to use for OpenMP. Set to -1 to use the default number of threads. 
-  num_threads: 12 
+  # Number of threads to use for OpenMP. Set to -1 to use the default number of threads.
+  num_threads: 12
 
   # REMOVE
   n_stack: 1
 
 ppo:
-  # Parameters of the PPO algorithm. 
+  # Parameters of the PPO algorithm.
   log_std_init: -0.5
   net_arch_pi: [256, 256]
   net_arch_vf: [256, 256]
@@ -56,9 +56,11 @@ environment:
 rewards:
   components:
     - "tracking"
+    - "action_cost"
     - "total_rew"
   coeffs:
     tracking_coeff: 0.1
+    action_cost_coeff: -0.1
     collision_coeff: -8.0
 
 # log extra infos during training for debug
@@ -74,10 +76,10 @@ rgb_camera:
 
 randomization:
   dynamics_randomization_init: 1.0
-  random_mass: 0.05      
-  random_inertia: 0.2    
-  random_drag: 0.2       
-  random_thrust_map: 0.2 
+  random_mass: 0.05
+  random_inertia: 0.2
+  random_drag: 0.2
+  random_thrust_map: 0.2
   random_delay: 0.02
   rand_init_pos: [ 0.8, 0.8, 0.6 ]  # in me
   rand_init_vel: [ 0.8, 0.8, 0.8 ]        # in m/s

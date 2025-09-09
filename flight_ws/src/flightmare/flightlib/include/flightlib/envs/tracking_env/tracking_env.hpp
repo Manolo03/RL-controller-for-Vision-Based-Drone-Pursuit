@@ -70,7 +70,7 @@ class TrackingEnv : public EnvBase {
             Ref<Vector<>> reward) override final;
   bool stepSimulation(const Ref<const Vector<>> act);
   bool getObs(Ref<Vector<>> obs) override;
-  bool computeReward(Ref<Vector<>> reward);
+  bool computeReward(Ref<Vector<>> reward, const Ref<const Vector<>> act);
   bool updateFlightmode();
   bool isTerminalState(Scalar &reward) const override;
 
@@ -125,6 +125,7 @@ class TrackingEnv : public EnvBase {
   size_t curriculum_updates_ = 0;
   size_t step_counter_ = 0;
   Scalar tracking_coeff_;
+  Scalar action_cost_coeff_;
   Scalar collision_coeff_;
   std::vector<std::string> reward_names_;
 };

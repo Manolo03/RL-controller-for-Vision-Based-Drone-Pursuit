@@ -53,7 +53,9 @@ bool TrackingEnv::loadRewardComponents(const Yaml& node) {
     collision_coeff_);
   valid &=
     node_["rewards"]["coeffs"]["tracking_coeff"].getIfDefined(tracking_coeff_);
+  valid &= node_["rewards"]["coeffs"]["action_cost_coeff"].getIfDefined(action_cost_coeff_);
   yamlCheck(valid, "rewards | coeffs", "tracking_coeff");
+  yamlCheck(valid, "rewards | coeffs", "action_cost_coeff");
   rew_dim_ = reward_names_.size();
   return valid;
 }
@@ -76,7 +78,7 @@ bool TrackingEnv::step(const Ref<const Vector<>> act, Ref<Vector<>> obs,
   timer_mode->toc();
 
   timer_rew->tic();
-  computeReward(reward);
+  computeReward(reward, act);
   timer_rew->toc();
 
   prev_pi_act_ = pi_act_;
@@ -187,12 +189,16 @@ bool TrackingEnv::getObs(Ref<Vector<>> obs) {
   return true;
 }
 
-bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
+bool TrackingEnv::computeReward(Ref<Vector<>> reward, const Ref<const Vector<>> act) {
   const Vector<3> target_point = {0, 0, 1};
   const Scalar tracking_reward =
     std::max(tracking_coeff_ * (1.0 - 0.1*(agi_quad_state_.p - target_point).norm()), 0.0);
-  const Scalar total_reward = tracking_reward;
-  reward << tracking_reward, total_reward;
+
+  // Action Cost to penalize high compensations and introduce stabilizations
+  const Scalar action_cost =
+    action_cost_coeff_ * act.norm();
+  const Scalar total_reward = tracking_reward + action_cost;
+  reward << tracking_reward, action_cost, total_reward;
   return true;
 }
 
