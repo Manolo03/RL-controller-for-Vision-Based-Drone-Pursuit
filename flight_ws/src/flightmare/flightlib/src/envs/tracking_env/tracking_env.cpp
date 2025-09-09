@@ -53,10 +53,10 @@ bool TrackingEnv::loadRewardComponents(const Yaml& node) {
     collision_coeff_);
   valid &=
     node_["rewards"]["coeffs"]["tracking_coeff"].getIfDefined(tracking_coeff_);
-  valid &= node_["rewards"]["coeffs"]["action_cost_coeff"].getIfDefined(action_cost_coeff_);
-  valid &= node_["rewards"]["coeffs"]["action_rate_coeff"].getIfDefined(action_rate_coeff_);
   yamlCheck(valid, "rewards | coeffs", "tracking_coeff");
+  valid &= node_["rewards"]["coeffs"]["action_cost_coeff"].getIfDefined(action_cost_coeff_);
   yamlCheck(valid, "rewards | coeffs", "action_cost_coeff");
+  valid &= node_["rewards"]["coeffs"]["action_rate_coeff"].getIfDefined(action_rate_coeff_);
   yamlCheck(valid, "rewards | coeffs", "action_rate_coeff");
   rew_dim_ = reward_names_.size();
   return valid;
