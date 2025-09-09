@@ -1,0 +1,16 @@
+cam0:
+  cam_overlaps: []
+  camera_model: ds
+  distortion_coeffs: []
+  distortion_model: none
+  intrinsics:
+  - 0.0022759121317126167
+  - 0.6449810660391908
+  - 571.3295593407994
+  - 571.4735001376189
+  - 805.0230897543587
+  - 817.066408393843
+  resolution:
+  - 1600
+  - 1600
+  rostopic: /camera/fisheye2/image_raw

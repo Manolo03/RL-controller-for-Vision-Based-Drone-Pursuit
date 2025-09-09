@@ -1,0 +1,24 @@
+# This YAML file is read by the ImageAugmentation class
+
+grayscale: True
+
+fast_motionblur:
+  enable: True
+  n: 1000
+  k: 11
+  angle: [0, 360]
+  direction: [-1, 1]
+
+contrast:
+  enable: True
+  gain: [3, 8]
+  cutoff: [0.3, 0.7]
+
+vignette:
+  enable: True
+  coeff: [-1.032021576024613552e+02, 0, 5.145243978469361679e+01, 0, -6.247459525377141176e+01, 0, 1.312322164297715688e+02]
+
+aug_prob: 1.0
+
+transmission_noise:
+  enable: False

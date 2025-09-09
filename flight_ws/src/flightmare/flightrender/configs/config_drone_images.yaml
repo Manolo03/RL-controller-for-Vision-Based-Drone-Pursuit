@@ -1,0 +1,34 @@
+camera_config:
+  type: 'offboard_small'
+  width: 1280
+  height: 720
+  default_agent: 0
+  sensor_height: 0
+  sensor_pitch: 0 # negative is upwards
+  zfar: 1000.0
+  rnd_focal_length: [1.0, 1.0]
+  rnd_sensor_pitch: [0.0, 0.0]
+  rnd_center: [1.0, 1.0]
+  rnd_distortion: [1.0, 1.0]
+  
+  real_motionblur:
+    enable: True
+    shutter_angle: 67.5
+    steps: 16
+
+  rolling_shutter: 
+    enable: True
+    direction: 'top_to_bottom'
+    rolling_angle: 310
+ 
+resize: True
+gate_with_logo: True
+kalibr_file: 'offboard_small_ds.yaml'
+
+augmentation_file: 'offboard_small_aug.yaml'
+
+# specifying the name and the numbers of the scene
+scene:
+  arena: 1
+  winti: 1
+  empty: 1

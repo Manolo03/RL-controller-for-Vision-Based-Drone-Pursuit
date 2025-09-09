@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+import datetime
+import os
+from collections import deque
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import rospy
+import torch
+from agiros_msgs.msg import Command, QuadState
+from stable_baselines3.ppo.policies import MlpPolicy
+from rpg_baselines.torch.policy.mlp_policy import RPGMlpPolicy
+
+from ruamel.yaml import YAML
+from stable_baselines3.common.utils import get_device
+from std_msgs.msg import Bool, String
+from detection_msgs.msg import BoundingBoxes, BoundingBox
+from scipy.spatial.transform import Rotation as R
+
+import time
+
+
+class TrackingPilotMLP:
+    def __init__(self, policy, quad_config, env_config, mean_obs, var_obs):
+        self.policy = policy
+        self.quad_config = quad_config
+        self.env_config = env_config
+        self.mean_obs = mean_obs
+        self.var_obs = var_obs
+
+        self._init_var()
+        self._init_quad()
+        self._init_ros()
+
+    def _init_var(self):
+        self.device=torch.device("cpu")
+        self.start_rl_policy = False
+
+        self.cmd_id = 0
+
+        self.state_obs = np.zeros(
+            15,
+        )
+        self.cmd = np.zeros(4)
+        self.prev_cmd = np.zeros(4)
+        self.bb_hist = np.zeros((8, 4))
+
+    def _init_quad(self):
+        self.quad_mass = self.quad_config["mass"]
+        omega_max = self.quad_config["omega_max"]
+        thrust_max = self.quad_config["thrust_max"]
+
+        print("---------------------------------------")
+        print(f"Quadrotor configuration:")
+        print("Mass: ", self.quad_mass)
+        print("Omega max: ", omega_max)
+        print("Thrust max: ", thrust_max)
+        print("---------------------------------------")
+
+        self.act_mean_ = np.array([(thrust_max * 4 / self.quad_mass) / 2, 0.0, 0.0, 0.0])
+        self.act_std_ = np.array(
+            [(thrust_max * 4 / self.quad_mass) / 2, omega_max[0], omega_max[1], omega_max[2]]
+        )
+
+    def _init_ros(self):
+        # Agilib State Subscriber
+        self.odm_sub_ = rospy.Subscriber(
+            "agiros_pilot/state", QuadState, self.state_callback, queue_size=1
+        )
+        # Drone Detection Subscriber
+        self.det_sub_ = rospy.Subscriber(
+            "/drone_detector/detections", BoundingBoxes, self.detection_callback, queue_size=1
+        )
+
+        # Start Signal Subscriber
+        self.start_sub_ = rospy.Subscriber("start_policy", Bool, self.start_callback, queue_size=1)
+
+        # Command Publisher
+        self.cmd_pub_ = rospy.Publisher(
+            "agiros_pilot/feedthrough_command",
+            Command,
+            queue_size=1,
+            tcp_nodelay=True,
+        )
+
+    def start_callback(self, start):
+        self.start_rl_policy = start.data
+        if self.start_rl_policy:
+            print("Starting RL Policy")
+
+    def state_callback(self, data):
+        position = np.array([data.pose.position.x, data.pose.position.y, data.pose.position.z])
+        attitude = np.array(
+            [
+                data.pose.orientation.x,
+                data.pose.orientation.y,
+                data.pose.orientation.z,
+                data.pose.orientation.w,
+            ]
+        )
+        velocity = np.array(
+            [data.velocity.linear.x, data.velocity.linear.y, data.velocity.linear.z]
+        )
+        omega = np.array(
+            [data.velocity.angular.x, data.velocity.angular.y, data.velocity.angular.z]
+        )
+
+        rotation_matrix = R.from_quat(attitude).as_matrix().reshape((9,), order="F")[:6]
+        self.state_obs = np.concatenate((position, rotation_matrix, velocity, omega))
+
+    def detection_callback(self, msg):
+        """
+        Callback function for the detection subscriber. This function is called
+        whenever a new detection is received. Upon each received detection a command is published.
+        """
+        
+        if len(msg.bounding_boxes) == 0:
+            bbox = BoundingBox()
+            bbox.xmin = 0
+            bbox.ymin = 0
+            bbox.xmax = 0
+            bbox.ymax = 0
+        else:
+            bbox = msg.bounding_boxes[0]
+        
+        bounding_box = np.array(
+            [
+                bbox.xmin / 1280,
+                bbox.xmax / 1280,
+                bbox.ymin / 720,
+                bbox.ymax / 720,
+            ]
+        ) * 2 - 1
+        bounding_box = np.array([
+            bounding_box[0],
+            bounding_box[2],
+            bounding_box[1]-bounding_box[0],
+            bounding_box[3]-bounding_box[2],
+        ])
+
+        self.prev_cmd = self.cmd
+        self.bb_hist[1:, :] = self.bb_hist[:-1, :]
+        self.bb_hist[0, :] = bounding_box
+
+        obs = np.concatenate([self.state_obs, self.prev_cmd, self.bb_hist.flatten()])[np.newaxis, :]
+        obs = (obs - self.mean_obs) / np.sqrt(self.var_obs + 1e-8)
+
+        with torch.no_grad():
+            obs = torch.as_tensor(obs).to(self.device)
+            action = self.policy.forward(obs)
+            self.cmd = (action * self.act_std_ + self.act_mean_)[0, :]
+
+        print(self.cmd)
+         
+        if self.start_rl_policy and obs is not None:
+            # publish the command before running the policy
+            cmd_msg = Command()
+            cmd_msg.header.stamp = rospy.Time.now()
+            cmd_msg.header.seq = self.cmd_id
+            cmd_msg.is_single_rotor_thrust = False
+
+            cmd_msg.collective_thrust = self.cmd[0]
+            cmd_msg.bodyrates.x = self.cmd[1]
+            cmd_msg.bodyrates.y = self.cmd[2]
+            cmd_msg.bodyrates.z = self.cmd[3]
+            self.cmd_pub_.publish(cmd_msg)
+            self.cmd_id += 1
+
+    def save_data(
+        self,
+    ):
+        if self._rollout_dir is not None:
+            print("Saving rollout...")
+            os.makedirs(self._rollout_dir, exist_ok=True)
+            datestr = f"{datetime.datetime.now():%Y%m%d_%H%M%S}"
+            self.df_test_traj.to_csv(self._rollout_dir + f"/{datestr}_test_traj.csv")
+            with open(self._rollout_dir + f"/{datestr}_config.yaml", "w") as outfile:
+                YAML().dump(self.env_config, outfile)
+
+        print("Data saved")
+
+
+def main():
+    rospy.init_node("flightpilot", anonymous=True)
+    torch.set_num_threads(1)
+
+    iter_num = rospy.get_param("~iter_num")
+    policy_dir = rospy.get_param("~policy_dir")
+
+    # check if the directory exists
+    if not os.path.exists(policy_dir):
+        raise FileNotFoundError("Policy directory %s does not exist" % policy_dir)
+
+    # set up directories
+    quad_cfg_file = os.path.join(policy_dir, "quad_config.yaml")
+    weight_file = os.path.join(policy_dir, "Policy/iter_{0:05d}.pth".format(iter_num))
+    rms_file = os.path.join(policy_dir, "RMS/iter_{0:05d}.npz".format(iter_num))
+    cfg_file = os.path.join(policy_dir, "config_tracking.yaml")
+
+    tmp = np.load(rms_file)
+    mean_obs = tmp["mean"]
+    var_obs = tmp["var"]
+
+    # environment configurations
+    env_cfg = YAML().load(open(cfg_file, "r"))
+    quad_cfg = YAML().load(open(quad_cfg_file, "r"))
+
+    # --- with pytorch JIT compilation
+    device = get_device("cpu")
+    saved_variables = torch.load(weight_file, map_location=device)
+
+    # create policy
+    policy = RPGMlpPolicy(saved_variables["data"], device)
+    policy.load_weights(saved_variables["state_dict"], strict=True)
+    policy.to(device)
+    policy.eval()
+
+    # policy just in time compliation
+    #  dummy_inputs = torch.rand(1, 51, device=device)
+    #  policy = torch.jit.trace(policy, dummy_inputs)
+
+    # rollout_dir
+    rollout_dir = os.path.join(policy_dir, "rollout/")
+    os.makedirs(rollout_dir, exist_ok=True)
+
+    # create the tracking pilot
+    pilot = TrackingPilotMLP(policy, quad_cfg, env_cfg, mean_obs, var_obs)
+
+    # -- ros spin
+    rospy.spin()
+
+
+if __name__ == "__main__":
+    main()

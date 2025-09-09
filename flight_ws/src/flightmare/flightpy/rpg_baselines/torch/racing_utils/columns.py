@@ -1,0 +1,51 @@
+quad_state_columns = [
+  "px",             # 0
+  "py",             # 1
+  "pz",             # 2
+  "qw",             # 3 
+  "qx",             # 4 
+  "qy",             # 5 
+  "qz",             # 6
+  "vx",             # 7 
+  "vy",             # 8 
+  "vz",             # 9
+  "omex",           # 10 
+  "omey",           # 11
+  "omez",           # 12
+  "accx",           # 13
+  "accy",           # 14
+  "accz",           # 15
+  "taux",           # 16
+  "tauy",           # 17
+  "tauz",           # 18
+  "jerkx",          # 19
+  "jerky",          # 20 
+  "jerkz",          # 21
+  "snapx",          # 22 
+  "snapy",          # 23
+  "snapz",          # 24
+  "bomex",          # 25
+  "bomey",          # 26
+  "bomez",          # 27
+  "baccx",          # 28
+  "baccy",          # 29
+  "baccz",          # 30
+  "mot1",           # 31
+  "mot2",           # 32
+  "mot3",           # 33
+  "mot4",           # 34 
+  "motdex1",        # 35
+  "motdex2",        # 36
+  "motdex3",        # 37
+  "motdex4",        # 38
+  "e",              # 39
+  "ucap",           # 40
+  "ubat",           # 41
+  "bflir",           # 42
+  "bflip",           # 43
+  "bfliy",           # 44
+]
+
+quad_cmd_columns = [
+  "c", "wx", "wy", "wz"
+]

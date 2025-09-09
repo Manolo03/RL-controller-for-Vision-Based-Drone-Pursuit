@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>flightpilot</name>
+  <version>0.0.0</version>
+  <description>The flight pilot package</description>
+
+  <maintainer email="song@ifi.uzh.ch">Yunlong Song</maintainer>
+  <license>MIT</license>
+
+  <author>Yunlong Song</author>
+
+  <buildtool_depend>catkin</buildtool_depend>
+  <buildtool_depend>catkin_simple</buildtool_depend>
+  <!--  -->
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>position_controller</depend>
+  <depend>quadrotor_common</depend>
+  <depend>quadrotor_msgs</depend>
+  <depend>roscpp</depend>
+  <depend>state_predictor</depend>
+  <depend>std_msgs</depend>
+  <depend>agiros_msgs</depend>
+</package>

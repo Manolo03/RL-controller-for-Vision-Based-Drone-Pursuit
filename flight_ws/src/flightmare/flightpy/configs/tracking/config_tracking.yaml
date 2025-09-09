@@ -1,0 +1,90 @@
+main:
+  # Seed for any randomization. This enables reproducibility.
+  seed: 123
+
+  # Number of parallel environments to run.
+  num_envs: 100
+
+  # Type of policy network to use. Options are MLP, CNN, CNN_LSTM, MLP_random
+  policy_net: MLP_random
+
+  # Number of threads to use for OpenMP. Set to -1 to use the default number of threads. 
+  num_threads: 12 
+
+  # REMOVE
+  n_stack: 1
+
+ppo:
+  # Parameters of the PPO algorithm. 
+  log_std_init: -0.5
+  net_arch_pi: [256, 256]
+  net_arch_vf: [256, 256]
+  gae_lambda: 0.95
+  gamma: 0.98
+  n_steps: 250
+  ent_coef: 0.001
+  vf_coef: 0.5
+  max_grad_norm: 0.5
+  batch_size: 25000
+  n_epochs: 10
+  clip_range: 0.2
+
+  # Learning rate (linear decay)
+  learning_rate:
+    start: 3e-4
+    end: 1e-5
+    end_fraction: 1.0
+
+  # Activation function for the neural networks.
+  activation: LeakyReLU # Tanh, ReLU, LeakyReLU
+
+environment:
+  # Time step for the simulation in seconds.
+  sim_dt: 0.01
+  simulation_file: "kolibri_simulation.yaml"
+
+  # Maximal simulation time in seconds. After that the episode is terminated.
+  max_t: 30.0
+
+  # Thrust limits for the drone in Newton (per motor).
+  derated_thrust_max: 2.5
+
+  world_bounds: [-5.0, -5.0, 1.0, 15.0, 5.0, 3.0]
+
+
+# define reward components and their coefficients
+rewards:
+  components:
+    - "tracking"
+    - "total_rew"
+  coeffs:
+    tracking_coeff: 0.1
+    collision_coeff: -8.0
+
+# log extra infos during training for debug
+extra_infos:
+  components:
+    - "flightmode"
+    - "time"
+
+rgb_camera:
+  r_BC: [ 0.0, 0.0, 0.0 ] # rotational angle (roll, pitch, yaw) of the camera in degree.
+  r_randomization: [ 0.0, 0.0, 0.0 ]  # uniform randomization of camera rotation in degree
+  camera_config: tracking/offboard_small_ds
+
+randomization:
+  dynamics_randomization_init: 1.0
+  random_mass: 0.05      
+  random_inertia: 0.2    
+  random_drag: 0.2       
+  random_thrust_map: 0.2 
+  random_delay: 0.02
+  rand_init_pos: [ 0.8, 0.8, 0.6 ]  # in me
+  rand_init_vel: [ 0.8, 0.8, 0.8 ]        # in m/s
+  rand_init_att: [ 20, 20, 20 ]     # in deg
+  rand_init_ome: [ 45, 45, 45 ]     # in deg/s
+  gate_position_randomization: 0.05
+
+gate_detector: 'config_gate_detector.yaml'
+
+training: 'config_dagger.yaml'
