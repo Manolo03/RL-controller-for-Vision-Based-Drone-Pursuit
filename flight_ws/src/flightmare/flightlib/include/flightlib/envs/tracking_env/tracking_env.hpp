@@ -99,6 +99,7 @@ class TrackingEnv : public EnvBase {
   const std::vector<std::string> getRewardNames() const {
     std::vector<std::string> reward_names;
     reward_names.push_back("tracking");
+    reward_names.push_back("action_cost");
     reward_names.push_back("total_rew");
     return reward_names;
   }
