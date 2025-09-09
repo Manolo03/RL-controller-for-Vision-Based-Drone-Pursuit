@@ -74,6 +74,9 @@ if __name__ == "__main__":
     if "data" not in st.session_state:
         st.session_state["data"] = {}
 
+    if "iteration_selector" not in st.session_state:
+        st.session_state["iteration_selector"] = {}
+
     #  rref = RandomReference(n_points=10, bounds = [[-5, 15], [-6, 6], [1, 2]])
     #  rref.plot()
 
