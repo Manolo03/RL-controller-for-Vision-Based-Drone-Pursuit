@@ -34,7 +34,7 @@ fi
 set -eo +u pipefail
 
 # Navigate to build directory
-cd $HOME/code/VBDF-2025-Team7/script_utils
+cd $HOME/code/VBDF-2025-Team7/cluster_utils
 source ./set_vars.sh
 cd $HOME/code/VBDF-2025-Team7/flight_ws/src/flightmare/flightlib/build/
 
