@@ -27,8 +27,8 @@
     "ghcr.io/duduribeiro/devcontainer-features/neovim:1": { "version": "nightly" },
     "ghcr.io/duduribeiro/devcontainer-features/tmux:1": {},
     "ghcr.io/devcontainers/features/node:1": {},
-    "ghcr.io/jayree/devcontainer-features/npm-registry:1": {},
-    "ghcr.io/nils-geistmann/devcontainers-features/zsh:0": {}
+    "ghcr.io/jayree/devcontainer-features/npm-registry:1": {}
+    // "ghcr.io/nils-geistmann/devcontainers-features/zsh:0": {}
 	},
 	// Configure tool-specific properties.
 	"customizations": {}
