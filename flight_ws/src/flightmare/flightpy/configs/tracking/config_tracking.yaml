@@ -57,10 +57,12 @@ rewards:
   components:
     - "tracking"
     - "action_cost"
+    - "action_rate"
     - "total_rew"
   coeffs:
     tracking_coeff: 0.1
-    action_cost_coeff: -0.1
+    action_cost_coeff: -1e-4
+    action_rate_coeff: -1e-4
     collision_coeff: -8.0
 
 # log extra infos during training for debug

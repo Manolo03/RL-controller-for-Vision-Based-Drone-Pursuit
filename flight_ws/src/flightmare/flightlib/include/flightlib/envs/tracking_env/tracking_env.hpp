@@ -28,8 +28,9 @@ enum RacingState : int {
   kObsRot = 3,
   kObsVel = 9,
   kObsOme = 12,
+  kNObsPrevAct = 15,
 
-  kNObs = 15,
+  kNObs = 15 + 4, // 15 for current state, 4 for action dim
   kNObsPos = 3,
   kNObsRot = 6,
   kNObsVel = 3,
@@ -70,7 +71,7 @@ class TrackingEnv : public EnvBase {
             Ref<Vector<>> reward) override final;
   bool stepSimulation(const Ref<const Vector<>> act);
   bool getObs(Ref<Vector<>> obs) override;
-  bool computeReward(Ref<Vector<>> reward, const Ref<const Vector<>> act);
+  bool computeReward(Ref<Vector<>> reward);
   bool updateFlightmode();
   bool isTerminalState(Scalar &reward) const override;
 
@@ -100,6 +101,7 @@ class TrackingEnv : public EnvBase {
     std::vector<std::string> reward_names;
     reward_names.push_back("tracking");
     reward_names.push_back("action_cost");
+    reward_names.push_back("action_rate");
     reward_names.push_back("total_rew");
     return reward_names;
   }
@@ -127,6 +129,7 @@ class TrackingEnv : public EnvBase {
   size_t step_counter_ = 0;
   Scalar tracking_coeff_;
   Scalar action_cost_coeff_;
+  Scalar action_rate_coeff_;
   Scalar collision_coeff_;
   std::vector<std::string> reward_names_;
 };

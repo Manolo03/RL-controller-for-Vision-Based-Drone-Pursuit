@@ -54,8 +54,10 @@ bool TrackingEnv::loadRewardComponents(const Yaml& node) {
   valid &=
     node_["rewards"]["coeffs"]["tracking_coeff"].getIfDefined(tracking_coeff_);
   valid &= node_["rewards"]["coeffs"]["action_cost_coeff"].getIfDefined(action_cost_coeff_);
+  valid &= node_["rewards"]["coeffs"]["action_rate_coeff"].getIfDefined(action_rate_coeff_);
   yamlCheck(valid, "rewards | coeffs", "tracking_coeff");
   yamlCheck(valid, "rewards | coeffs", "action_cost_coeff");
+  yamlCheck(valid, "rewards | coeffs", "action_rate_coeff");
   rew_dim_ = reward_names_.size();
   return valid;
 }
@@ -78,7 +80,7 @@ bool TrackingEnv::step(const Ref<const Vector<>> act, Ref<Vector<>> obs,
   timer_mode->toc();
 
   timer_rew->tic();
-  computeReward(reward, act);
+  computeReward(reward);
   timer_rew->toc();
 
   prev_pi_act_ = pi_act_;
@@ -157,6 +159,9 @@ bool TrackingEnv::reset() {
   };
   agi_cmd_.t = 0.0;
 
+  // Reset the last action
+  prev_pi_act_.setZero();
+
   flight_mode_ = tre::kFlying;
   return true;
 }
@@ -179,6 +184,7 @@ bool TrackingEnv::getObs(Ref<Vector<>> obs) {
       .segment<tre::kNObsRot>(0);
   obs.segment<tre::kNObsVel>(tre::kObsVel) = agi_quad_state_.v;
   obs.segment<tre::kNObsOme>(tre::kObsOme) = agi_quad_state_.w;
+  obs.segment<TrackingEnv::act_dim_>(tre::kNObsPrevAct) = prev_pi_act_;
 
   if (!obs.array().isFinite().all()) {
     logger_.error("Observation is not finite");
@@ -189,16 +195,21 @@ bool TrackingEnv::getObs(Ref<Vector<>> obs) {
   return true;
 }
 
-bool TrackingEnv::computeReward(Ref<Vector<>> reward, const Ref<const Vector<>> act) {
+bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
   const Vector<3> target_point = {0, 0, 1};
   const Scalar tracking_reward =
     std::max(tracking_coeff_ * (1.0 - 0.1*(agi_quad_state_.p - target_point).norm()), 0.0);
 
   // Action Cost to penalize high compensations and introduce stabilizations
   const Scalar action_cost =
-    action_cost_coeff_ * act.norm();
-  const Scalar total_reward = tracking_reward + action_cost;
-  reward << tracking_reward, action_cost, total_reward;
+    action_cost_coeff_ * this->pi_act_.norm();
+
+  const Scalar action_rate = action_rate_coeff_ * (this->pi_act_ - this->prev_pi_act_).norm();
+
+  const Scalar total_reward = tracking_reward + action_cost + action_rate;
+
+  // NOTE: TOTAL REWARD ALWAYS AT THE END
+  reward << tracking_reward, action_cost, action_rate, total_reward;
   return true;
 }
 
