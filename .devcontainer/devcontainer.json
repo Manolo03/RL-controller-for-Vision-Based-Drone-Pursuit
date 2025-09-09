@@ -4,7 +4,7 @@
 	"name": "VBDF Workspace",
 	"image": "ros-one-x11:cpu",
   "workspaceMount": "source=${localWorkspaceFolder},target=/home/ubuntu/workspace,type=bind",
-  "workspaceFolder": "/home/ubuntu/", // Since we have various other workspaces in this directory
+  "workspaceFolder": "/home/ubuntu/workspace",
   "containerEnv": {
     "DISPLAY": "${localEnv:DISPLAY}"
   },
@@ -18,7 +18,7 @@
 	// Use 'forwardPorts' to make a list of ports inside the container available locally.
 	"forwardPorts": [],
 	// Use 'postCreateCommand' to run commands after the container is created.
-	"postCreateCommand": "bash workspace/.devcontainer/post-create.sh",
+	"postCreateCommand": "bash ./.devcontainer/post-create.sh",
 	// Comment out to connect as root instead. More info: https://aka.ms/vscode-remote/containers/non-root.
 	"remoteUser": "ubuntu",
 	"features": {
