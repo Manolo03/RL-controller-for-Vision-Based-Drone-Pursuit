@@ -225,7 +225,7 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
 
   // Action Cost to penalize high compensations and introduce stabilizations
   const Scalar thrust_tracking_reward = thrust_tracking_coeff_ * (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) - target_thrust).norm();
-  const Scalar body_rate_tracking_reward = body_rate_tracking_coeff_ * (this->pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_) - target_body_rate).norm();
+  const Scalar body_rate_tracking_reward = body_tracking_coeff_ * (this->pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_) - target_body_rate).norm();
 
   const Scalar thrust_rate_cost = thrust_rate_coeff_ * (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) - this->prev_pi_act_.segment(thrust_act_idx_, thrust_act_ndim_)).norm();
   const Scalar body_rate_cost = body_rate_coeff_ * (this->pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_) - this->prev_pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_)).norm();
