@@ -107,8 +107,9 @@ class TrackingEnv : public EnvBase {
     reward_names.push_back("pos_tracking");
     reward_names.push_back("lin_vel_tracking");
     reward_names.push_back("ang_vel_tracking");
-    reward_names.push_back("action_cost");
-    reward_names.push_back("action_rate");
+    // reward_names.push_back("action_cost");
+    reward_names.push_back("thrust_rate_cost");
+    reward_names.push_back("body_rate_cost");
     reward_names.push_back("total_rew");
     return reward_names;
   }
@@ -140,7 +141,8 @@ class TrackingEnv : public EnvBase {
 
   // penalties
   Scalar action_cost_coeff_;
-  Scalar action_rate_coeff_;
+  Scalar thrust_rate_coeff_;
+  Scalar body_rate_coeff_;
   Scalar collision_coeff_;
 
   std::vector<std::string> reward_names_;

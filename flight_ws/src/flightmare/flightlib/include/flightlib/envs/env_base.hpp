@@ -125,6 +125,10 @@ class EnvBase {
   // observation and action dimenstions (for Reinforcement learning)
   int obs_dim_;
   static constexpr int act_dim_ = 4;
+  static constexpr int thrust_act_idx_ = 0;
+  static constexpr int thrust_act_ndim_ = 1;
+  static constexpr int body_rate_act_idx_ = 1;
+  static constexpr int body_rate_act_ndim_ = 3;
   int rew_dim_;
 
   // robot observations and actions
