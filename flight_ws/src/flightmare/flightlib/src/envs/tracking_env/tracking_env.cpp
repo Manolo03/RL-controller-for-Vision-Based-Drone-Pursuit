@@ -216,8 +216,7 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
   const Vector<3> target_body_rate = {0.0, 0.0, 0.0};
 
   // Tracking Rewards
-  const Scalar pos_tracking_reward =
-    pos_tracking_coeff_ * (agi_quad_state_.p - target_pos).norm();
+  const Scalar pos_tracking_reward = pos_tracking_coeff_ * std::exp(-1.0 * (agi_quad_state_.p - target_pos).lpNorm<1>());
   const Scalar lin_vel_tracking_reward =
     lin_vel_tracking_coeff_ * (agi_quad_state_.v - target_lin_vel).norm();
   const Scalar ang_vel_tracking_reward =
