@@ -223,3 +223,6 @@ flight_ws/build/
 flight_ws/devel/
 flight_ws/logs/
 flight_ws/.catkin_tools/
+
+# Rosbag files
+rosbags/
