@@ -64,9 +64,10 @@ bool TrackingEnv::loadRewardComponents(const Yaml& node) {
 
   // Penalties
   loadRewardCoeff_(node_, "collision_coeff", collision_coeff_);
-  // loadRewardCoeff_(node_, "action_cost_coeff", action_cost_coeff_);
-  loadRewardCoeff_(node_, "thrust_rate_coeff", thrust_rate_coeff_);
-  loadRewardCoeff_(node_, "body_rate_coeff", body_rate_coeff_);
+  loadRewardCoeff_(node_, "thrust_tracking_coeff", thrust_tracking_coeff_);
+  loadRewardCoeff_(node_, "body_rate_tracking_coeff", body_tracking_coeff_);
+  // loadRewardCoeff_(node_, "thrust_rate_coeff", thrust_rate_coeff_);
+  // loadRewardCoeff_(node_, "body_rate_coeff", body_rate_coeff_);
 
   rew_dim_ = reward_names_.size();
   return valid;
@@ -210,6 +211,10 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
   const Vector<3> target_lin_vel = {0, 0, 0};
   const Vector<3> target_ang_vel = {0, 0, 0};
 
+  Vector<1> target_thrust(agi_quad_nominal_.m_ * 9.81);
+
+  const Vector<3> target_body_rate = {0.0, 0.0, 0.0};
+
   // Tracking Rewards
   const Scalar pos_tracking_reward =
     std::max(pos_tracking_coeff_ * (1.0 - 0.1*(agi_quad_state_.p - target_pos).norm()), 0.0);
@@ -219,16 +224,16 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
     ang_vel_tracking_coeff_ * (agi_quad_state_.w - target_ang_vel).norm();
 
   // Action Cost to penalize high compensations and introduce stabilizations
-  // const Scalar action_cost =
-  //   action_cost_coeff_ * this->pi_act_.norm();
+  const Scalar thrust_tracking_reward = thrust_tracking_coeff_ * (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) - target_thrust).norm();
+  const Scalar body_rate_tracking_reward = body_tracking_coeff_ * (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) - target_body_rate).norm();
 
-  const Scalar thrust_rate_cost = thrust_rate_coeff_ * (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) - this->prev_pi_act_.segment(thrust_act_idx_, thrust_act_ndim_)).norm();
-  const Scalar body_rate_cost = body_rate_coeff_ * (this->pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_) - this->prev_pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_)).norm();
+  // const Scalar thrust_rate_cost = thrust_rate_coeff_ * (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) - this->prev_pi_act_.segment(thrust_act_idx_, thrust_act_ndim_)).norm();
+  // const Scalar body_rate_cost = body_rate_coeff_ * (this->pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_) - this->prev_pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_)).norm();
 
-  const Scalar total_reward = pos_tracking_reward + lin_vel_tracking_reward + ang_vel_tracking_reward + thrust_rate_cost + body_rate_cost;
+  const Scalar total_reward = pos_tracking_reward + lin_vel_tracking_reward + ang_vel_tracking_reward + thrust_tracking_reward + body_rate_tracking_reward; // thrust_rate_cost + body_rate_cost;
 
   // NOTE: TOTAL REWARD ALWAYS AT THE END
-  reward << pos_tracking_reward, lin_vel_tracking_reward, ang_vel_tracking_reward, thrust_rate_cost, body_rate_cost, total_reward;
+  reward << pos_tracking_reward, lin_vel_tracking_reward, ang_vel_tracking_reward, thrust_tracking_reward, body_rate_tracking_reward, total_reward;
   return true;
 }
 

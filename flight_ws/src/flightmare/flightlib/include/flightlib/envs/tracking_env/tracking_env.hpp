@@ -107,9 +107,10 @@ class TrackingEnv : public EnvBase {
     reward_names.push_back("pos_tracking");
     reward_names.push_back("lin_vel_tracking");
     reward_names.push_back("ang_vel_tracking");
-    // reward_names.push_back("action_cost");
-    reward_names.push_back("thrust_rate_cost");
-    reward_names.push_back("body_rate_cost");
+    reward_names.push_back("thrust_tracking");
+    reward_names.push_back("body_rate_tracking");
+    // reward_names.push_back("thrust_rate_cost");
+    // reward_names.push_back("body_rate_cost");
     reward_names.push_back("total_rew");
     return reward_names;
   }
@@ -135,12 +136,15 @@ class TrackingEnv : public EnvBase {
   // rewards
   size_t curriculum_updates_ = 0;
   size_t step_counter_ = 0;
+
+  // Tracking
   Scalar pos_tracking_coeff_;
   Scalar lin_vel_tracking_coeff_;
   Scalar ang_vel_tracking_coeff_;
+  Scalar thrust_tracking_coeff_;
+  Scalar body_tracking_coeff_;
 
   // penalties
-  Scalar action_cost_coeff_;
   Scalar thrust_rate_coeff_;
   Scalar body_rate_coeff_;
   Scalar collision_coeff_;
