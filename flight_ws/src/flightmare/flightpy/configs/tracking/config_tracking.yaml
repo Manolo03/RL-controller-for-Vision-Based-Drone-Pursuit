@@ -55,11 +55,11 @@ environment:
 # define reward components and their coefficients
 rewards:
   components:
-    - "bbox_center"
-    - "bbox_area"
-    - "bbox_visible"
-    - "action_effort"
-    - "action_smooth"
+    - "bbox_center_tracking"
+    - "bbox_area_tracking"
+    - "bbox_visible_tracking"
+    - "action_effort_tracking"
+    - "action_smooth_tracking"
     - "total_rew"
 
   coeffs:
@@ -70,6 +70,8 @@ rewards:
 
     action_effort_coeff: 0.05
     action_smooth_coeff: 0.05
+
+    collision_coeff: -10.0
 
   bbox:
     center_tol: 0.15     # how far from image center is OK (normalized)

@@ -109,7 +109,7 @@ Setpoint WaypointRandomTrajectory::getSetpoint(const QuadState& /*state*/, const
   Setpoint sp;
   sp.state.setZero();
   sp.state.p = p;
-  sp.state.setR(yawToR(yaw));
+  sp.state.q(Eigen::Quaternion<Scalar>(yawToR(yaw)));
   sp.state.v = v;
   sp.state.w.setZero();
   return sp;
@@ -119,7 +119,7 @@ Setpoint WaypointRandomTrajectory::getStartSetpoint() {
   Setpoint sp;
   sp.state.setZero();
   sp.state.p = wps_.front();
-  sp.state.setR(yawToR(Scalar(0)));
+  sp.state.q(Eigen::Quaternion<Scalar>(yawToR(Scalar(0))));
   return sp;
 }
 
@@ -127,7 +127,7 @@ Setpoint WaypointRandomTrajectory::getEndSetpoint() {
   Setpoint sp;
   sp.state.setZero();
   sp.state.p = wps_.back();
-  sp.state.setR(yawToR(Scalar(0)));
+  sp.state.q(Eigen::Quaternion<Scalar>(yawToR(Scalar(0))));
   return sp;
 }
 

@@ -110,13 +110,11 @@ class TrackingEnv : public EnvBase {
   int getFlightmode() const { return flight_mode_; }
   const std::vector<std::string> getRewardNames() const {
     std::vector<std::string> reward_names;
-    reward_names.push_back("pos_tracking");
-    reward_names.push_back("lin_vel_tracking");
-    reward_names.push_back("ang_vel_tracking");
-    reward_names.push_back("thrust_tracking");
-    reward_names.push_back("body_rate_tracking");
-    // reward_names.push_back("thrust_rate_cost");
-    // reward_names.push_back("body_rate_cost");
+    reward_names.push_back("bbox_center_tracking");
+    reward_names.push_back("bbox_area_tracking");
+    reward_names.push_back("bbox_visible_tracking");
+    reward_names.push_back("action_effort_tracking");
+    reward_names.push_back("action_smooth_tracking");
     reward_names.push_back("total_rew");
     return reward_names;
   }

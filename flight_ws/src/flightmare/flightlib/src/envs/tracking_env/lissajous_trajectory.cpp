@@ -59,8 +59,8 @@ Setpoint LissajousTrajectory::getSetpoint(const QuadState& /*state*/, const Scal
   Setpoint sp;
   sp.state.setZero();
   sp.state.p = pW;
-  sp.state.setR(yawToR(yaw));
-  sp.state.v = {dX, dY, Az_ * wz_ * std::cos(wz_ * t + phz_)};
+  sp.state.q(Eigen::Quaternion<Scalar>(yawToR(yaw)));
+  sp.state.v = Vector<3>(dX, dY, Az_ * wz_ * std::cos(wz_ * t + phz_));
   sp.state.w.setZero();
   return sp;
 }
