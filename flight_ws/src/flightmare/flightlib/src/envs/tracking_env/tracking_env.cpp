@@ -211,7 +211,8 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
   const Vector<3> target_lin_vel = {0, 0, 0};
   const Vector<3> target_ang_vel = {0, 0, 0};
 
-  Vector<1> target_thrust(agi_quad_nominal_.m_ * 9.81);
+  // Vector<1> target_thrust(agi_quad_nominal_.m_ * 9.81);
+  Vector<1> target_thrust(9.81);
 
   const Vector<3> target_body_rate = {0.0, 0.0, 0.0};
 
