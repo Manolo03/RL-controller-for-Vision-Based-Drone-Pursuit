@@ -143,7 +143,7 @@ class TrackingPilotMLP:
         # self.bb_hist[1:, :] = self.bb_hist[:-1, :]
         # self.bb_hist[0, :] = bounding_box
 
-        obs = np.concatenate([self.state_obs])[np.newaxis, :]
+        obs = np.concatenate([self.state_obs,self.prev_cmd])[np.newaxis, :]
         #for detect task :
         #    obs = np.concatenate([self.state_obs, self.prev_cmd, self.bb_hist.flatten()])[np.newaxis, :]
         obs = (obs - self.mean_obs) / np.sqrt(self.var_obs + 1e-8)
