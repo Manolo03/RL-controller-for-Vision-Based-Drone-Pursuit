@@ -69,9 +69,9 @@ class TrackingPilotMLP:
             "agiros_pilot/state", QuadState, self.state_callback, queue_size=1
         )
         # Drone Detection Subscriber
-        self.det_sub_ = rospy.Subscriber(
-            "/drone_detector/detections", BoundingBoxes, self.detection_callback, queue_size=1
-        )
+        # self.det_sub_ = rospy.Subscriber(
+        #     "/drone_detector/detections", BoundingBoxes, self.detection_callback, queue_size=1
+        # )
 
         # Start Signal Subscriber
         self.start_sub_ = rospy.Subscriber("start_policy", Bool, self.start_callback, queue_size=1)
@@ -109,41 +109,43 @@ class TrackingPilotMLP:
         rotation_matrix = R.from_quat(attitude).as_matrix().reshape((9,), order="F")[:6]
         self.state_obs = np.concatenate((position, rotation_matrix, velocity, omega))
 
-    def detection_callback(self, msg):
-        """
-        Callback function for the detection subscriber. This function is called
-        whenever a new detection is received. Upon each received detection a command is published.
-        """
+    # def detection_callback(self, msg):
+    #     """
+    #     Callback function for the detection subscriber. This function is called
+    #     whenever a new detection is received. Upon each received detection a command is published.
+    #     """
         
-        if len(msg.bounding_boxes) == 0:
-            bbox = BoundingBox()
-            bbox.xmin = 0
-            bbox.ymin = 0
-            bbox.xmax = 0
-            bbox.ymax = 0
-        else:
-            bbox = msg.bounding_boxes[0]
+    #     if len(msg.bounding_boxes) == 0:
+    #         bbox = BoundingBox()
+    #         bbox.xmin = 0
+    #         bbox.ymin = 0
+    #         bbox.xmax = 0
+    #         bbox.ymax = 0
+    #     else:
+    #         bbox = msg.bounding_boxes[0]
         
-        bounding_box = np.array(
-            [
-                bbox.xmin / 1280,
-                bbox.xmax / 1280,
-                bbox.ymin / 720,
-                bbox.ymax / 720,
-            ]
-        ) * 2 - 1
-        bounding_box = np.array([
-            bounding_box[0],
-            bounding_box[2],
-            bounding_box[1]-bounding_box[0],
-            bounding_box[3]-bounding_box[2],
-        ])
+    #     bounding_box = np.array(
+    #         [
+    #             bbox.xmin / 1280,
+    #             bbox.xmax / 1280,
+    #             bbox.ymin / 720,
+    #             bbox.ymax / 720,
+    #         ]
+    #     ) * 2 - 1
+    #     bounding_box = np.array([
+    #         bounding_box[0],
+    #         bounding_box[2],
+    #         bounding_box[1]-bounding_box[0],
+    #         bounding_box[3]-bounding_box[2],
+    #     ])
 
         self.prev_cmd = self.cmd
-        self.bb_hist[1:, :] = self.bb_hist[:-1, :]
-        self.bb_hist[0, :] = bounding_box
+        # self.bb_hist[1:, :] = self.bb_hist[:-1, :]
+        # self.bb_hist[0, :] = bounding_box
 
-        obs = np.concatenate([self.state_obs, self.prev_cmd, self.bb_hist.flatten()])[np.newaxis, :]
+        obs = np.concatenate([self.state_obs])[np.newaxis, :]
+        #for detect task :
+        #    obs = np.concatenate([self.state_obs, self.prev_cmd, self.bb_hist.flatten()])[np.newaxis, :]
         obs = (obs - self.mean_obs) / np.sqrt(self.var_obs + 1e-8)
 
         with torch.no_grad():
@@ -151,7 +153,7 @@ class TrackingPilotMLP:
             action = self.policy.forward(obs)
             self.cmd = (action * self.act_std_ + self.act_mean_)[0, :]
 
-        print(self.cmd)
+        # print(self.cmd)
          
         if self.start_rl_policy and obs is not None:
             # publish the command before running the policy
