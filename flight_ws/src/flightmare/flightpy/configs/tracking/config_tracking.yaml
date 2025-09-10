@@ -49,7 +49,7 @@ environment:
   # Thrust limits for the drone in Newton (per motor).
   derated_thrust_max: 2.5
 
-  world_bounds: [-5.0, -5.0, 1.0, 15.0, 5.0, 3.0]
+  world_bounds: [-5.0, -5.0, 0.5, 15.0, 5.0, 3.0]
 
 
 # define reward components and their coefficients
