@@ -109,8 +109,8 @@ class TrackingEnv : public EnvBase {
     reward_names.push_back("ang_vel_tracking");
     reward_names.push_back("thrust_tracking");
     reward_names.push_back("body_rate_tracking");
-    // reward_names.push_back("thrust_rate_cost");
-    // reward_names.push_back("body_rate_cost");
+    reward_names.push_back("thrust_rate_cost");
+    reward_names.push_back("body_rate_cost");
     reward_names.push_back("total_rew");
     return reward_names;
   }

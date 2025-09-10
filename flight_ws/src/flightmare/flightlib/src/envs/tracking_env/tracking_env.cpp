@@ -66,8 +66,8 @@ bool TrackingEnv::loadRewardComponents(const Yaml& node) {
   loadRewardCoeff_(node_, "collision_coeff", collision_coeff_);
   loadRewardCoeff_(node_, "thrust_tracking_coeff", thrust_tracking_coeff_);
   loadRewardCoeff_(node_, "body_rate_tracking_coeff", body_tracking_coeff_);
-  // loadRewardCoeff_(node_, "thrust_rate_coeff", thrust_rate_coeff_);
-  // loadRewardCoeff_(node_, "body_rate_coeff", body_rate_coeff_);
+  loadRewardCoeff_(node_, "thrust_rate_coeff", thrust_rate_coeff_);
+  loadRewardCoeff_(node_, "body_rate_coeff", body_rate_coeff_);
 
   rew_dim_ = reward_names_.size();
   return valid;
@@ -227,13 +227,13 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
   const Scalar thrust_tracking_reward = thrust_tracking_coeff_ * (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) - target_thrust).norm();
   const Scalar body_rate_tracking_reward = body_tracking_coeff_ * (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) - target_body_rate).norm();
 
-  // const Scalar thrust_rate_cost = thrust_rate_coeff_ * (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) - this->prev_pi_act_.segment(thrust_act_idx_, thrust_act_ndim_)).norm();
-  // const Scalar body_rate_cost = body_rate_coeff_ * (this->pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_) - this->prev_pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_)).norm();
+  const Scalar thrust_rate_cost = thrust_rate_coeff_ * (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) - this->prev_pi_act_.segment(thrust_act_idx_, thrust_act_ndim_)).norm();
+  const Scalar body_rate_cost = body_rate_coeff_ * (this->pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_) - this->prev_pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_)).norm();
 
-  const Scalar total_reward = pos_tracking_reward + lin_vel_tracking_reward + ang_vel_tracking_reward + thrust_tracking_reward + body_rate_tracking_reward; // thrust_rate_cost + body_rate_cost;
+  const Scalar total_reward = pos_tracking_reward + lin_vel_tracking_reward + ang_vel_tracking_reward + thrust_tracking_reward + body_rate_tracking_reward + thrust_rate_cost + body_rate_cost;
 
   // NOTE: TOTAL REWARD ALWAYS AT THE END
-  reward << pos_tracking_reward, lin_vel_tracking_reward, ang_vel_tracking_reward, thrust_tracking_reward, body_rate_tracking_reward, total_reward;
+  reward << pos_tracking_reward, lin_vel_tracking_reward, ang_vel_tracking_reward, thrust_tracking_reward, body_rate_tracking_reward, thrust_rate_cost, body_rate_cost, total_reward;
   return true;
 }
 
