@@ -1,4 +1,5 @@
 #include "flightlib/envs/env_base.hpp"
+#include <agilib/math/types.hpp>
 
 namespace flightlib {
 
@@ -252,9 +253,12 @@ Vector<3> EnvBase::getRandomPositionDelta() {
 
 bool EnvBase::applyRandomState(float rand_pos, float rand_vel, float rand_att,
                                float rand_ome) {
-  agi_quad_state_.p += (dynamics_randomization_ * Vector<3>::Random().array() *
-                        init_pos_rd_.array() * rand_pos)
-                         .matrix();
+  // Randomly sample all points in the world bounds
+  // agi_quad_state_.p += Vector<3>::Random().array() *
+  //                       init_pos_rd_.array() * rand_pos)
+  //                        .matrix();
+  auto world_bounds_vec = 0.5 * (world_bounds_.col(1) - world_bounds_.col(0));
+  agi_quad_state_.p += (Vector<3>::Random().array() * world_bounds_vec.array()).matrix();
 
   const Vector<3> rpy = Vector<3>::Random().array() * init_att_rd_.array() *
                         rand_att * M_PI / 180.0;
