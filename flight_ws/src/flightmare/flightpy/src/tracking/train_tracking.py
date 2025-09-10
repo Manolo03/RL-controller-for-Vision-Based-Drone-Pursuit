@@ -94,6 +94,8 @@ def main():
         eval_env=eval_env, 
         env_cfg=cfg,
         verbose=1,
+        device=torch.device("cuda" if torch.cuda.is_available() else "cpu"),
+
     )
 
     if args.iter is not None and args.trial is not None:

@@ -5,7 +5,7 @@
   <arg name="policy_dir" default=""/>
 
   <!-- makesure use sime time is false -->
-  <param name="/use_sim_time" value="True"/>
+  <param name="/use_sim_time" value="True"/>  <!-- value="Flase" for deployment on real drone -->
 
   <!-- <arg name=""> -->
   <group ns="$(arg quad_name)">
