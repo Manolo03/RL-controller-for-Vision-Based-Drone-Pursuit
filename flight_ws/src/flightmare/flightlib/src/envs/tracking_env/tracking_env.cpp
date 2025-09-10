@@ -217,7 +217,7 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
 
   // Tracking Rewards
   const Scalar pos_tracking_reward =
-    std::max(pos_tracking_coeff_ * (1.0 - 0.1*(agi_quad_state_.p - target_pos).norm()), 0.0);
+    pos_tracking_coeff_ * (agi_quad_state_.p - target_pos).norm();
   const Scalar lin_vel_tracking_reward =
     lin_vel_tracking_coeff_ * (agi_quad_state_.v - target_lin_vel).norm();
   const Scalar ang_vel_tracking_reward =
@@ -225,7 +225,7 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
 
   // Action Cost to penalize high compensations and introduce stabilizations
   const Scalar thrust_tracking_reward = thrust_tracking_coeff_ * (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) - target_thrust).norm();
-  const Scalar body_rate_tracking_reward = body_tracking_coeff_ * (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) - target_body_rate).norm();
+  const Scalar body_rate_tracking_reward = body_rate_tracking_coeff_ * (this->pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_) - target_body_rate).norm();
 
   const Scalar thrust_rate_cost = thrust_rate_coeff_ * (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) - this->prev_pi_act_.segment(thrust_act_idx_, thrust_act_ndim_)).norm();
   const Scalar body_rate_cost = body_rate_coeff_ * (this->pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_) - this->prev_pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_)).norm();
