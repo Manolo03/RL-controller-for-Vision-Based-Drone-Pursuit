@@ -1,6 +1,8 @@
 #pragma once
 
 // std lib
+#include <agilib/math/types.hpp>
+#include <agilib/utils/yaml.hpp>
 #include <functional>
 
 // flightlib
@@ -40,6 +42,9 @@ enum RacingState : int {
 }  // namespace trackingenv
 
 class TrackingEnv : public EnvBase {
+ private:
+  bool loadRewardCoeff_(const Yaml &node_, const std::string &key, Scalar &dest);
+
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
@@ -99,7 +104,9 @@ class TrackingEnv : public EnvBase {
   int getFlightmode() const { return flight_mode_; }
   const std::vector<std::string> getRewardNames() const {
     std::vector<std::string> reward_names;
-    reward_names.push_back("tracking");
+    reward_names.push_back("pos_tracking");
+    reward_names.push_back("lin_vel_tracking");
+    reward_names.push_back("ang_vel_tracking");
     reward_names.push_back("action_cost");
     reward_names.push_back("action_rate");
     reward_names.push_back("total_rew");
@@ -127,10 +134,15 @@ class TrackingEnv : public EnvBase {
   // rewards
   size_t curriculum_updates_ = 0;
   size_t step_counter_ = 0;
-  Scalar tracking_coeff_;
+  Scalar pos_tracking_coeff_;
+  Scalar lin_vel_tracking_coeff_;
+  Scalar ang_vel_tracking_coeff_;
+
+  // penalties
   Scalar action_cost_coeff_;
   Scalar action_rate_coeff_;
   Scalar collision_coeff_;
+
   std::vector<std::string> reward_names_;
 };
 

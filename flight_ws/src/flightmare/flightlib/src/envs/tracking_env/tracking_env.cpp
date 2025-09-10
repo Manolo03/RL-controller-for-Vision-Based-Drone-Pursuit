@@ -45,19 +45,28 @@ bool TrackingEnv::load(const Yaml& node) {
   return valid;
 }
 
+bool TrackingEnv::loadRewardCoeff_(const Yaml &node_, const std::string &key, Scalar &dest) {
+  bool rval = node_["rewards"]["coeffs"][key].getIfDefined(dest);
+  yamlCheck(rval, "rewards | coeffs", key);
+  return rval;
+}
+
+
 bool TrackingEnv::loadRewardComponents(const Yaml& node) {
   bool valid = true;
   valid &= node_["rewards"]["components"].getIfDefined(reward_names_);
   yamlCheck(valid, "rewards", "components");
-  valid &= node_["rewards"]["coeffs"]["collision_coeff"].getIfDefined(
-    collision_coeff_);
-  valid &=
-    node_["rewards"]["coeffs"]["tracking_coeff"].getIfDefined(tracking_coeff_);
-  yamlCheck(valid, "rewards | coeffs", "tracking_coeff");
-  valid &= node_["rewards"]["coeffs"]["action_cost_coeff"].getIfDefined(action_cost_coeff_);
-  yamlCheck(valid, "rewards | coeffs", "action_cost_coeff");
-  valid &= node_["rewards"]["coeffs"]["action_rate_coeff"].getIfDefined(action_rate_coeff_);
-  yamlCheck(valid, "rewards | coeffs", "action_rate_coeff");
+
+  // Tracking Rewards
+  loadRewardCoeff_(node_, "pos_tracking_coeff", pos_tracking_coeff_);
+  loadRewardCoeff_(node_, "lin_vel_tracking_coeff", lin_vel_tracking_coeff_);
+  loadRewardCoeff_(node_, "ang_vel_tracking_coeff", ang_vel_tracking_coeff_);
+
+  // Penalties
+  loadRewardCoeff_(node_, "collision_coeff", collision_coeff_);
+  loadRewardCoeff_(node_, "action_cost_coeff", action_cost_coeff_);
+  loadRewardCoeff_(node_, "action_rate_coeff", action_rate_coeff_);
+
   rew_dim_ = reward_names_.size();
   return valid;
 }
@@ -196,9 +205,17 @@ bool TrackingEnv::getObs(Ref<Vector<>> obs) {
 }
 
 bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
-  const Vector<3> target_point = {0, 0, 1};
-  const Scalar tracking_reward =
-    std::max(tracking_coeff_ * (1.0 - 0.1*(agi_quad_state_.p - target_point).norm()), 0.0);
+  const Vector<3> target_pos = {0, 0, 1};
+  const Vector<3> target_lin_vel = {0, 0, 0};
+  const Vector<3> target_ang_vel = {0, 0, 0};
+
+  // Tracking Rewards
+  const Scalar pos_tracking_reward =
+    std::max(pos_tracking_coeff_ * (1.0 - 0.1*(agi_quad_state_.p - target_pos).norm()), 0.0);
+  const Scalar lin_vel_tracking_reward =
+    std::max(lin_vel_tracking_coeff_ * (1.0 - 0.1*(agi_quad_state_.v - target_lin_vel).norm()), 0.0);
+  const Scalar ang_vel_tracking_reward =
+    std::max(ang_vel_tracking_coeff_ * (1.0 - 0.1*(agi_quad_state_.w - target_ang_vel).norm()), 0.0);
 
   // Action Cost to penalize high compensations and introduce stabilizations
   const Scalar action_cost =
@@ -206,10 +223,10 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
 
   const Scalar action_rate = action_rate_coeff_ * (this->pi_act_ - this->prev_pi_act_).norm();
 
-  const Scalar total_reward = tracking_reward + action_cost + action_rate;
+  const Scalar total_reward = pos_tracking_reward + lin_vel_tracking_reward + ang_vel_tracking_reward + action_cost + action_rate;
 
   // NOTE: TOTAL REWARD ALWAYS AT THE END
-  reward << tracking_reward, action_cost, action_rate, total_reward;
+  reward << pos_tracking_reward, lin_vel_tracking_reward, ang_vel_tracking_reward, action_cost, action_rate, total_reward;
   return true;
 }
 
