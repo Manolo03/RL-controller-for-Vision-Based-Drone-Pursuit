@@ -7,6 +7,8 @@
 
 // flightlib
 #include "flightlib/envs/env_base.hpp"
+#include "flightlib/envs/tracking_env/waypoint_random_trajectory.hpp"
+#include "flightlib/envs/tracking_env/lissajous_trajectory.hpp"
 
 using namespace agi;
 
@@ -25,18 +27,22 @@ enum RacingState : int {
   // 6 rotation matrix
   // 3 velocity
   // 3 omega
+  // 4 previous action
+  // 4 bounding box (xyxy)
   kObs = 0,
   kObsPos = 0,
   kObsRot = 3,
   kObsVel = 9,
   kObsOme = 12,
   kNObsPrevAct = 15,
+  kObsBBox = 19,
 
-  kNObs = 15 + 4, // 15 for current state, 4 for action dim
+  kNObs = 15 + 4 + 4, // 15 for current state, 4 for action dim, 4 for bbox
   kNObsPos = 3,
   kNObsRot = 6,
   kNObsVel = 3,
   kNObsOme = 3,
+  kNObsBBox = 4
 };
 
 }  // namespace trackingenv
@@ -123,6 +129,9 @@ class TrackingEnv : public EnvBase {
   // std::shared_ptr<RandomTrajectory> random_reference_;
   // Scalar vel_max_ = 1;
 
+  bool computeActorBBoxPixels_(Eigen::Vector4d& xyxy);
+  std::vector<Eigen::Vector3d> actorCuboidBody_() const;
+
   // Timing
   Timer step_timer{"Step"};
   Timer reset_timer{"Reset"};
@@ -132,21 +141,36 @@ class TrackingEnv : public EnvBase {
   NestedTimer timer_mode{step_timer.nest("Flightmode")};
   NestedTimer timer_obs{step_timer.nest("Observation")};
 
+  // custom lissajous trajectory for the actor drone to follow
+  // std::unique_ptr<LissajousTrajectory> random_reference_;
+
+  // random agi trajectory for the target
+  std::shared_ptr<WaypointRandomTrajectory> random_reference_;
+  Scalar vel_max_ = 1.0;   // avg speed for AGI refs (can be tuned)
+
+  // bounding box
+  Eigen::Vector4d last_bbox_px_; 
+  bool last_bbox_valid_ = false;
 
   // rewards
   size_t curriculum_updates_ = 0;
   size_t step_counter_ = 0;
 
-  // Tracking
-  Scalar pos_tracking_coeff_;
-  Scalar lin_vel_tracking_coeff_;
-  Scalar ang_vel_tracking_coeff_;
-  Scalar thrust_tracking_coeff_;
-  Scalar body_tracking_coeff_;
+  // --- Vision reward parameters ---
+  Scalar bbox_center_coeff_;
+  Scalar bbox_area_coeff_;
+  Scalar bbox_visible_bonus_;
+  Scalar bbox_lost_penalty_;
 
-  // penalties
-  Scalar thrust_rate_coeff_;
-  Scalar body_rate_coeff_;
+  Scalar bbox_center_tol_;
+  Scalar bbox_area_star_;
+  Scalar bbox_area_tol_;
+
+  // --- Action regularization ---
+  Scalar action_effort_coeff_;
+  Scalar action_smooth_coeff_;
+
+  // --- Penalties ---
   Scalar collision_coeff_;
 
   std::vector<std::string> reward_names_;

@@ -55,21 +55,30 @@ environment:
 # define reward components and their coefficients
 rewards:
   components:
-    - "pos_tracking"
-    - "lin_vel_tracking"
-    - "ang_vel_tracking"
-    - "thrust_tracking"
-    - "body_rate_tracking"
+    - "bbox_center"
+    - "bbox_area"
+    - "bbox_visible"
+    - "action_effort"
+    - "action_smooth"
     - "total_rew"
+
   coeffs:
-    pos_tracking_coeff: 0.1
-    lin_vel_tracking_coeff: -5e-3
-    ang_vel_tracking_coeff: -5e-3
-    thrust_tracking_coeff: -5e-3
-    body_rate_tracking_coeff: -5e-3
-    # thrust_rate_coeff: -1e-3
-    # body_rate_coeff: -5e-3
-    collision_coeff: -16.0
+    bbox_center_coeff: 1.0
+    bbox_area_coeff: 0.5
+    bbox_visible_bonus: 0.1
+    bbox_lost_penalty: 0.1
+
+    action_effort_coeff: 0.05
+    action_smooth_coeff: 0.05
+
+  bbox:
+    center_tol: 0.15     # how far from image center is OK (normalized)
+    area_star: 0.06      # desired bbox area fraction of image
+    area_tol: 0.04       # tolerance around area_star
+
+  action_norm:
+    thrust_tol: 6.0      # N, “typical” thrust deviation for normalization
+    rate_tol: 3.0        # rad/s, “typical” body-rate deviation
 
 # log extra infos during training for debug
 extra_infos:
