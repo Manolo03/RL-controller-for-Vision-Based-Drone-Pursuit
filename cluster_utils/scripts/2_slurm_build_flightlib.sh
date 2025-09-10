@@ -2,8 +2,8 @@
 #SBATCH --partition teaching
 #SBATCH --job-name=build-flightlib
 #SBATCH --cpus-per-task=32
-#SBATCH --mem=64G
-#SBATCH --time=00:30:00
+#SBATCH --mem=32G
+#SBATCH --time=00:05:00
 #SBATCH --account=vbdf.pilot.s3it.uzh
 #SBATCH --output=logs/build_%j.out
 #SBATCH --error=logs/build_%j.err
