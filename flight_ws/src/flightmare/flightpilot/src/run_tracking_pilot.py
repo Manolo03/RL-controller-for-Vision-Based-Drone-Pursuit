@@ -46,6 +46,9 @@ class TrackingPilotMLP:
         self.prev_cmd = np.zeros(4)
         self.bb_hist = np.zeros((8, 4))
 
+        self.p_actor = np.zeros(3)  # x, y, z actor drone position
+
+
     def _init_quad(self):
         self.quad_mass = self.quad_config["mass"]
         omega_max = self.quad_config["omega_max"]
@@ -72,6 +75,9 @@ class TrackingPilotMLP:
         # self.det_sub_ = rospy.Subscriber(
         #     "/drone_detector/detections", BoundingBoxes, self.detection_callback, queue_size=1
         # )
+        self.actor_state_sub_ = rospy.Subscriber(
+            "/actor_7/agiros_pilot/state", QuadState, self.actor_callback, queue_size=1
+        )
 
         # Start Signal Subscriber
         self.start_sub_ = rospy.Subscriber("start_policy", Bool, self.start_callback, queue_size=1)
@@ -109,6 +115,13 @@ class TrackingPilotMLP:
         rotation_matrix = R.from_quat(attitude).as_matrix().reshape((9,), order="F")[:6]
         self.state_obs = np.concatenate((position, rotation_matrix, velocity, omega))
 
+
+    def actor_callback(self, data):
+        self.p_actor = np.array([
+            data.pose.position.x,
+            data.pose.position.y,
+            data.pose.position.z
+        ])
     # def detection_callback(self, msg):
     #     """
     #     Callback function for the detection subscriber. This function is called
@@ -143,7 +156,7 @@ class TrackingPilotMLP:
         # self.bb_hist[1:, :] = self.bb_hist[:-1, :]
         # self.bb_hist[0, :] = bounding_box
 
-        obs = np.concatenate([self.state_obs,self.prev_cmd])[np.newaxis, :]
+        obs = np.concatenate([self.state_obs,self.prev_cmd, self.p_actor])[np.newaxis, :]
         #for detect task :
         #    obs = np.concatenate([self.state_obs, self.prev_cmd, self.bb_hist.flatten()])[np.newaxis, :]
         obs = (obs - self.mean_obs) / np.sqrt(self.var_obs + 1e-8)
