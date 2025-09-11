@@ -13,7 +13,7 @@
 namespace agi {
 
 // ActorDronePath as a RandomTrajectory.
-// - Random Catmull–Rom path inside bounds W_
+// - Random Catmull–Rom/Hermite path inside bounds W_
 // - Arc-length parameterization, approximate constant speed
 // - Duration T_ chosen to respect v_max (>= L_/v_max) and be at least T_target_
 // - When time exceeds T_, regenerate a new path (warm-start optionally) to continue
@@ -27,44 +27,44 @@ class ActorDronePath final : public RandomTrajectory {
                           const Scalar v_max,
                           const uint64_t seed,
                           const int n_interior = 6,
-                          const Scalar alpha = Scalar(0.5))
+                          const Scalar alpha = Scalar(0.1))
   : RandomTrajectory(world_bounds, max_t, v_max, int(seed & 0x7fffffff)),
-  W_(world_bounds),
-  vmax_(std::max<Scalar>(Scalar(1e-6), v_max)),
-  T_target_(std::max<Scalar>(Scalar(0.1), max_t)),
-  rng_(static_cast<std::mt19937_64::result_type>(seed)),
-  n_interior_(std::max(0, n_interior)),
-  alpha_(alpha) {
+    W_(world_bounds),
+    vmax_(std::max<Scalar>(Scalar(1e-6), v_max)),
+    T_target_(std::max<Scalar>(Scalar(0.1), max_t)),
+    rng_(static_cast<std::mt19937_64::result_type>(seed)),
+    n_interior_(std::max(0, n_interior)),
+    alpha_(alpha) {
     regenerate(false);
-}
+  }
 
   Setpoint getSetpoint(const QuadState& state, const Scalar t) override {
     Scalar tt = t;
     if (tt > T_) {
-    regenerate(true);
-    tt = std::min(tt, T_);
+      regenerate(true);
+      tt = std::min(tt, T_);
     }
     const Vector<3> p = sampleAtImpl_(tt);
 
     Setpoint sp;
     sp.state = state; // propagate current orientation etc.
-    sp.state.p = p; // set position along the path
+    sp.state.p = p;   // set position along the path
     return sp;
-}
+  }
 
   Setpoint getStartSetpoint() override {
     Setpoint sp;
     sp.state.setZero();
     sp.state.p = start_pos_;
     return sp;
-}
+  }
 
   Setpoint getEndSetpoint() override {
     Setpoint sp;
     sp.state.setZero();
     sp.state.p = sampleAtImpl_(T_);
     return sp;
-}
+  }
 
   // Convenience method to mimic the original "advance by dt" behavior.
   // Maintains internal time t_ and enforces per-step displacement <= v_max*dt.
@@ -85,7 +85,7 @@ class ActorDronePath final : public RandomTrajectory {
     mapArcLenToParam_(s, seg, u);
 
     Vector<3> p = evalPos_(segs_[seg], u);
-    p = clampToBounds_(p);
+    p = smoothRepelFromBounds_(p, 0.25, 0.2, 2);
 
     // Safety: enforce step size ≤ v_max * dt
     if (initialized_) {
@@ -139,6 +139,31 @@ class ActorDronePath final : public RandomTrajectory {
   Vector<3> start_pos_ = Vector<3>::Zero();
 
   // ---- Geometry and path generation helpers ----
+  static inline Scalar ramp01(Scalar x) {
+    // smooth-ish ramp with clamped domain
+    return std::clamp<Scalar>(x, Scalar(0), Scalar(1));
+  }
+
+  Vector<3> smoothRepelFromBounds_(const Vector<3>& p,
+                                   Scalar tol = Scalar(0.25),
+                                   Scalar gain = Scalar(0.2),
+                                   int power = 2) const {
+    Vector<3> q = p;
+    for (int j = 0; j < 3; ++j) {
+      const Scalar a = W_(j,0), b = W_(j,1);
+      const Scalar mid = Scalar(0.5) * (a + b);
+      const Scalar rad = Scalar(0.5) * (b - a);
+      const Scalar dist_norm = std::max<Scalar>(Scalar(1e-9), rad);
+      const Scalar d_to_edge = Scalar(1) - (std::abs(p[j] - mid) / dist_norm); // 1 center, 0 boundary
+      // activation grows near boundary: act = (1 - d_to_edge / tol)^power for d_to_edge < tol
+      Scalar act = ramp01((Scalar(1) - d_to_edge / std::max(tol, Scalar(1e-6))));
+      // polynomial shaping
+      for (int k = 1; k < power; ++k) act *= act;
+      // pull toward mid
+      q[j] = p[j] + gain * act * (mid - p[j]);
+    }
+    return q;
+  }
 
   Vector<3> clampToBounds_(const Vector<3>& p) const {
     Vector<3> q = p;
@@ -173,6 +198,12 @@ class ActorDronePath final : public RandomTrajectory {
     for (int i = 0; i < n_interior_; ++i) wp.push_back(randPoint_());
     wp.push_back(randPoint_());
 
+    for (int it = 0; it < 1; ++it) { // 1–2 smoothing passes
+      for (int i = 1; i + 1 < (int)wp.size(); ++i) {
+        wp[i] = Scalar(0.25)*wp[i-1] + Scalar(0.5)*wp[i] + Scalar(0.25)*wp[i+1];
+      }
+    }
+
     buildCR_(wp, alpha_);
     precomputeLengths_(200);
 
@@ -183,7 +214,7 @@ class ActorDronePath final : public RandomTrajectory {
       const Scalar Tmin = L_ / vmax_;
       // Fill at least T_target_ while keeping speed <= v_max
       T_ = std::max(Tmin, T_target_);
-      // Alternative policy (commented in your original):
+      // Alternative policy:
       // if (Tmin <= T_target_) T_ = T_target_; else T_ = Tmin;
     }
 
@@ -193,47 +224,140 @@ class ActorDronePath final : public RandomTrajectory {
     initialized_ = true;
   }
 
-  void buildCR_(const std::vector<Vector<3>, Eigen::aligned_allocator<Vector<3>>>& wp, Scalar alpha) {
-    // Duplicate endpoints for clamped ends
-    std::vector<Vector<3>, Eigen::aligned_allocator<Vector<3>>> P;
-    P.reserve(wp.size() + 2);
-    P.push_back(wp.front());
-    P.insert(P.end(), wp.begin(), wp.end());
-    P.push_back(wp.back());
-
-    // Centripetal parameterization t_i
-    const int n = static_cast<int>(P.size());
-    std::vector<Scalar> t(n, Scalar(0));
-    for (int i = 1; i < n; ++i) {
-      t[i] = t[i-1] + std::pow((P[i] - P[i-1]).norm(), alpha);
+  // Replaced implementation: shared, forward-facing bisector tangents + Hermite build
+  void buildCR_(const std::vector<Vector<3>, Eigen::aligned_allocator<Vector<3>>>& wp, Scalar /*alpha_unused*/) {
+    segs_.clear();
+    if (wp.size() < 2) {
+      // Degenerate: produce a single zero segment
+      Cubic C;
+      C.a.setZero(); C.b.setZero(); C.c.setZero(); C.d.setZero();
+      C.len = Scalar(0); C.s0 = Scalar(0);
+      segs_.push_back(C);
+      return;
     }
 
-    segs_.clear();
-    segs_.reserve(static_cast<size_t>(std::max(0, n - 3)));
-    for (int i = 1; i <= n - 3; ++i) {
-      const Vector<3>& P0 = P[i-1];
-      const Vector<3>& P1 = P[i];
-      const Vector<3>& P2 = P[i+1];
-      const Vector<3>& P3 = P[i+2];
+    // Work on a local copy of waypoints
+    std::vector<Vector<3>, Eigen::aligned_allocator<Vector<3>>> W = wp;
+    const int N = static_cast<int>(W.size());
 
-      Scalar t0 = t[i-1], t1 = t[i], t2 = t[i+1], t3 = t[i+2];
+    auto normSafe = [](const Vector<3>& v, Scalar eps) -> Scalar {
+      const Scalar n2 = v.squaredNorm();
+      if (n2 < eps*eps) return Scalar(0);
+      return std::sqrt(n2);
+    };
 
-      auto sDiv = [](const Vector<3>& v, Scalar d) -> Vector<3> {
-        return (std::abs(d) < 1e-12) ? Vector<3>::Zero() : Vector<3>(v / d);
-      };
+    auto safeNormalize = [&](const Vector<3>& v, Scalar eps) -> Vector<3> {
+      Scalar n = normSafe(v, eps);
+      if (n <= Scalar(0)) return Vector<3>::Zero();
+      return v / n;
+    };
 
-      // Catmull–Rom tangents (centripetal)
-      Vector<3> m1 = sDiv(P2 - P1, t2 - t1) - sDiv(P1 - P0, t1 - t0);
-      m1 *= (t2 - t1);
-      Vector<3> m2 = sDiv(P3 - P2, t3 - t2) - sDiv(P2 - P1, t2 - t1);
-      m2 *= (t2 - t1);
+    // Compute shared tangents T[i] for waypoints W[i]
+    std::vector<Vector<3>, Eigen::aligned_allocator<Vector<3>>> T;
+    T.assign(N, Vector<3>::Zero());
 
+    const Scalar eps = Scalar(1e-9);
+    const Scalar tau = Scalar(0.8); // global tangent length factor (tune 0.6..1.0)
+
+    for (int i = 0; i < N; ++i) {
+      const int i_prev = (i == 0)     ? 0       : i - 1;
+      const int i_next = (i + 1 < N)  ? i + 1   : N - 1;
+
+      Vector<3> u = W[i]      - W[i_prev]; // incoming
+      Vector<3> v = W[i_next] - W[i];      // outgoing
+
+      // Handle degenerate small segments
+      if (u.squaredNorm() < eps) u = v;
+      if (v.squaredNorm() < eps) v = u;
+
+      Vector<3> un = safeNormalize(u, eps);
+      Vector<3> vn = safeNormalize(v, eps);
+
+      // Bisector
+      Vector<3> b = un + vn;
+      Scalar bnorm = b.norm();
+
+      // Base length scale from local chord lengths
+      const Scalar l_in  = normSafe(u, eps);
+      const Scalar l_out = normSafe(v, eps);
+      const Scalar base  = Scalar(0.5) * (l_in + l_out);
+
+      // Angle-aware damping: s ~ sin(theta/2)
+      Scalar cosTheta = std::clamp(un.dot(vn), Scalar(-1), Scalar(1));
+      Scalar theta = std::acos(cosTheta);
+      Scalar angle_scale = std::sin(Scalar(0.5) * theta); // [0,1]
+
+      Scalar s = tau * base * angle_scale;
+
+      Vector<3> t_dir;
+      if (bnorm < Scalar(1e-12)) {
+        // Near 180° or undefined bisector. Fall back to incoming direction.
+        t_dir = (un.squaredNorm() > Scalar(0)) ? un : vn;
+        // Extra damping to avoid dramatic flip
+        s *= Scalar(0.5);
+      } else {
+        t_dir = b / bnorm;
+      }
+
+      // Ensure tangent points "forward" relative to outgoing chord
+      if (t_dir.dot(v) < Scalar(0)) t_dir = -t_dir;
+
+      // Final tangent
+      T[i] = s * t_dir;
+    }
+
+    // Build cubic Hermite segments between consecutive waypoints
+    // Hermite polynomial on u in [0,1]:
+    // P(u) = h00*P1 + h10*T1 + h01*P2 + h11*T2
+    // Expanded to power basis: P(u) = a + b u + c u^2 + d u^3
+    auto hermiteToPower = [](const Vector<3>& P1, const Vector<3>& T1,
+                             const Vector<3>& P2, const Vector<3>& T2) -> Cubic {
+      // Using standard basis conversion:
+      // a = P1
+      // b = T1
+      // c = 3(P2 - P1) - 2T1 - T2
+      // d = 2(P1 - P2) + T1 + T2
       Cubic C;
       C.a = P1;
-      C.b = m1;
-      C.c = Scalar(3)*(P2 - P1) - Scalar(2)*m1 - m2;
-      C.d = Scalar(2)*(P1 - P2) + m1 + m2;
-      segs_.push_back(C);
+      C.b = T1;
+      C.c = Scalar(3)*(P2 - P1) - Scalar(2)*T1 - T2;
+      C.d = Scalar(2)*(P1 - P2) + T1 + T2;
+      C.len = Scalar(0);
+      C.s0  = Scalar(0);
+      return C;
+    };
+
+    segs_.clear();
+    segs_.reserve(static_cast<size_t>(std::max(0, N - 1)));
+    for (int i = 0; i + 1 < N; ++i) {
+      const Vector<3>& P1 = W[i];
+      const Vector<3>& P2 = W[i+1];
+      Vector<3> T1 = T[i];
+      Vector<3> T2 = T[i+1];
+
+      // If a segment is extremely short, damp tangents to avoid wiggles
+      const Scalar seg_len = (P2 - P1).norm();
+      if (seg_len < Scalar(1e-6)) {
+        Cubic C;
+        C.a = P1;
+        C.b.setZero();
+        C.c.setZero();
+        C.d.setZero();
+        C.len = Scalar(0);
+        C.s0  = Scalar(0);
+        segs_.push_back(C);
+        continue;
+      }
+
+      // Optional local damping for very unbalanced neighbor lengths
+      const Scalar l1 = (i > 0)        ? (W[i] - W[i-1]).norm() : seg_len;
+      const Scalar l2 = (i + 2 < N)    ? (W[i+2] - W[i+1]).norm() : seg_len;
+      const Scalar med = std::max(Scalar(1e-9), Scalar(0.5) * (l1 + l2));
+      const Scalar damp = std::clamp(seg_len / med, Scalar(0.5), Scalar(2.0));
+      T1 *= damp;
+      T2 *= damp;
+
+      segs_.push_back(hermiteToPower(P1, T1, P2, T2));
     }
   }
 
@@ -325,11 +449,12 @@ class ActorDronePath final : public RandomTrajectory {
 
     Vector<3> p = evalPos_(segs_[seg], u);
     // Hard clamp to bounds, matching the original
-    Vector<3> q = p;
-    q.x() = std::clamp<Scalar>(q.x(), W_(0,0), W_(0,1));
-    q.y() = std::clamp<Scalar>(q.y(), W_(1,0), W_(1,1));
-    q.z() = std::clamp<Scalar>(q.z(), W_(2,0), W_(2,1));
-    return q;
+    // Vector<3> q = p;
+    // q.x() = std::clamp<Scalar>(q.x(), W_(0,0), W_(0,1));
+    // q.y() = std::clamp<Scalar>(q.y(), W_(1,0), W_(1,1));
+    // q.z() = std::clamp<Scalar>(q.z(), W_(2,0), W_(2,1));
+    // return q;
+    return smoothRepelFromBounds_(p, 0.25, 0.2, 2);
   }
 };
 
