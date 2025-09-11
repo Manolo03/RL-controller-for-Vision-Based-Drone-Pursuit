@@ -54,7 +54,7 @@ enum RacingState : int {
   // Index at which observations that require history to be saved
   kBufObsStart = 15, // End of current state. Everything else is persisted for simplicity
   kNBufObs = 4 + kNObsPos, // Dimension of observations to save (prev action + actor pos)
-  kObsBufferLength = 0, // Time length of the buffer. 0 means it's disabled
+  kObsBufferLength = 2, // Time length of the buffer. 0 means it's disabled
 
   kNObs = kBufObsStart + kNBufObs * (kObsBufferLength+1)
   // kNObsBBox = 4
