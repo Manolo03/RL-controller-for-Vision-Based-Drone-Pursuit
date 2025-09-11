@@ -63,6 +63,7 @@ rewards:
     - "thrust_rate_cost"
     - "body_rate_cost"
     - "total_rew"
+
   coeffs:
     pos_tracking_coeff: 2.0
     lin_vel_tracking_coeff: 0 #-0.02 # -1e-3
@@ -72,6 +73,15 @@ rewards:
     thrust_rate_coeff: 0 #-5e-3
     body_rate_coeff: 0 #-5e-3
     collision_coeff: -16.0
+
+  bbox:
+    center_tol: 0.15     # how far from image center is OK (normalized)
+    area_star: 0.06      # desired bbox area fraction of image
+    area_tol: 0.04       # tolerance around area_star
+
+  action_norm:
+    thrust_tol: 6.0      # N, “typical” thrust deviation for normalization
+    rate_tol: 3.0        # rad/s, “typical” body-rate deviation
 
 # log extra infos during training for debug
 extra_infos:
