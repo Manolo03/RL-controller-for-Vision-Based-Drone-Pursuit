@@ -48,6 +48,39 @@ randomizePhases_(seed);
 }
 }
 
+LissajousTrajectory::LissajousTrajectory(const Matrix<3,2>& bounds,
+  Scalar duration,
+  Scalar avg_speed,
+  unsigned seed,
+  const Eigen::Vector3d& ego_init_p,
+  const Eigen::Matrix3d& ego_init_R)
+: RandomTrajectory(bounds, duration, avg_speed, seed) 
+{
+  Eigen::Vector3d minb = bounds.col(0);
+  Eigen::Vector3d maxb = bounds.col(1);
+  Eigen::Vector3d span = maxb - minb;
+  Eigen::Vector3d margin = 0.1 * span;
+
+  // camera forward direction in WORLD (+X is forward)
+  Eigen::Vector3d forward = ego_init_R * Eigen::Vector3d::UnitX();
+  forward.normalize();
+
+  // place actor 1m in front of ego, clamp to bounds
+  center_ = ego_init_p + 1.0 * forward;
+  for (int i = 0; i < 3; i++) {
+    center_[i] = std::clamp(center_[i], minb[i]+margin[i], maxb[i]-margin[i]);
+  }
+
+  Ax_ = std::min(center_.x() - minb.x(), maxb.x() - center_.x()) - margin.x();
+  Ay_ = std::min(center_.y() - minb.y(), maxb.y() - center_.y()) - margin.y();
+  Az_ = std::min(center_.z() - minb.z(), maxb.z() - center_.z()) - margin.z();
+
+  Ax_ = std::max<Scalar>(0.1, Ax_);
+  Ay_ = std::max<Scalar>(0.1, Ay_);
+  Az_ = std::max<Scalar>(0.1, Az_);
+
+  if (seed) randomizePhases_(seed);
+}
 
 void LissajousTrajectory::randomizePhases_(unsigned seed) {
   std::mt19937 rng(seed);

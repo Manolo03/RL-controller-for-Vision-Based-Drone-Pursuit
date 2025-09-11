@@ -230,7 +230,10 @@ bool TrackingEnv::reset() {
 
   unsigned seed = 1e6 * env_id_ + (unsigned)time(nullptr);
   const Vector<tre::kNObsPos> ctr = agi_quad_state_.p;
-  random_reference_ = std::make_unique<LissajousTrajectory>(0.8 * world_bounds_, max_t_, vel_max_, seed);
+  random_reference_ = std::make_unique<LissajousTrajectory>(
+    0.8 * world_bounds_, max_t_, vel_max_, seed,
+    agi_quad_state_.p, agi_quad_state_.R()); // Init in front of the camera drone
+  // random_reference_ = std::make_unique<LissajousTrajectory>(0.8 * world_bounds_, max_t_, vel_max_, seed); 
   // random_reference_ = std::make_unique<WaypointRandomTrajectory>(
   //   0.8 * world_bounds_, max_t_, vel_max_, seed);
   other_drone_quad_state_ = random_reference_->getStartSetpoint().state;

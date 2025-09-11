@@ -8,10 +8,17 @@ class LissajousTrajectory : public RandomTrajectory {
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-  explicit LissajousTrajectory(const Matrix<3,2>& bounds,
+  LissajousTrajectory(const Matrix<3,2>& bounds,
     Scalar duration,
     Scalar avg_speed,
     unsigned seed = 0);
+
+  LissajousTrajectory(const Matrix<3,2>& bounds,
+    Scalar duration,
+    Scalar avg_speed,
+    unsigned seed,
+    const Eigen::Vector3d& ego_init_p,
+    const Eigen::Matrix3d& ego_init_R);
 
   Setpoint getSetpoint(const QuadState& state, const Scalar t) override;
   Setpoint getStartSetpoint() override;
