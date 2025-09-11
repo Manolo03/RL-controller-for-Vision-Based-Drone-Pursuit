@@ -58,27 +58,17 @@ bool TrackingEnv::loadRewardComponents(const Yaml& node) {
   valid &= node_["rewards"]["components"].getIfDefined(reward_names_);
   yamlCheck(valid, "rewards", "components");
 
-  // --- Vision reward coeffs ---
-  loadRewardCoeff_(node_, "bbox_center_coeff", bbox_center_coeff_);
-  loadRewardCoeff_(node_, "bbox_area_coeff", bbox_area_coeff_);
-  loadRewardCoeff_(node_, "bbox_visible_bonus", bbox_visible_bonus_);
-  loadRewardCoeff_(node_, "bbox_lost_penalty", bbox_lost_penalty_);
+  // Tracking Rewards
+  loadRewardCoeff_(node_, "pos_tracking_coeff", pos_tracking_coeff_);
+  loadRewardCoeff_(node_, "lin_vel_tracking_coeff", lin_vel_tracking_coeff_);
+  loadRewardCoeff_(node_, "ang_vel_tracking_coeff", ang_vel_tracking_coeff_);
 
-  // --- Action regularization coeffs ---
-  loadRewardCoeff_(node_, "action_effort_coeff", action_effort_coeff_);
-  loadRewardCoeff_(node_, "action_smooth_coeff", action_smooth_coeff_);
-
-  // --- Penalties ---
+  // Penalties
   loadRewardCoeff_(node_, "collision_coeff", collision_coeff_);
   loadRewardCoeff_(node_, "thrust_tracking_coeff", thrust_tracking_coeff_);
   loadRewardCoeff_(node_, "body_rate_tracking_coeff", body_tracking_coeff_);
   loadRewardCoeff_(node_, "thrust_rate_coeff", thrust_rate_coeff_);
   loadRewardCoeff_(node_, "body_rate_coeff", body_rate_coeff_);
-
-  // --- BBox tolerances ---
-  node_["rewards"]["bbox"]["center_tol"].getIfDefined(bbox_center_tol_);
-  node_["rewards"]["bbox"]["area_star"].getIfDefined(bbox_area_star_);
-  node_["rewards"]["bbox"]["area_tol"].getIfDefined(bbox_area_tol_);
 
   rew_dim_ = reward_names_.size();
   return valid;
@@ -181,14 +171,8 @@ bool TrackingEnv::reset() {
     applyRandomState(1.0, 0.25, 0.2, 0.2);
   }
 
-  // This might be helpful for the tracking task!
-  // random_reference_ = std::make_unique<RandomTrajectory>(
-  // 0.8 * world_bounds_, max_t_, vel_max_, 1e6 * env_id_ + time(nullptr));
-  //
-  // other_drone_quad_state_ = random_reference_->getStartSetpoint().state;
-
-  const Eigen::Vector3d ctr = agi_quad_state_.p;
   unsigned seed = 1e6 * env_id_ + (unsigned)time(nullptr);
+  // const Eigen::Vector3d ctr = agi_quad_state_.p;
   // random_reference_ = std::make_unique<LissajousTrajectory>(ctr, seed);
   random_reference_ = std::make_unique<WaypointRandomTrajectory>(
     0.8 * world_bounds_, max_t_, vel_max_, seed);
@@ -219,6 +203,7 @@ bool TrackingEnv::getObs(Ref<Vector<>> obs) {
     return false;
   }
 
+  // Ego current state
   obs.segment<tre::kNObs>(0).setZero();
   obs.segment<tre::kNObsPos>(tre::kObsPos) = agi_quad_state_.p;
   obs.segment<tre::kNObsRot>(tre::kObsRot) =
@@ -226,16 +211,12 @@ bool TrackingEnv::getObs(Ref<Vector<>> obs) {
       .segment<tre::kNObsRot>(0);
   obs.segment<tre::kNObsVel>(tre::kObsVel) = agi_quad_state_.v;
   obs.segment<tre::kNObsOme>(tre::kObsOme) = agi_quad_state_.w;
-  obs.segment<TrackingEnv::act_dim_>(tre::kNObsPrevAct) = prev_pi_act_;
-  const double W = camera_->getWidth();
-  const double H = camera_->getHeight();
-  Eigen::Vector4d bb_norm = last_bbox_px_;
-  bb_norm[0] /= W; bb_norm[2] /= W;
-  bb_norm[1] /= H; bb_norm[3] /= H;
 
-  obs.segment<tre::kNObsBBox>(tre::kObsBBox) = last_bbox_valid_
-      ? bb_norm
-      : Eigen::Vector4d::Zero();
+  // Ego previous action (memory)
+  obs.segment<TrackingEnv::act_dim_>(tre::kObsPrevAct) = prev_pi_act_;
+
+  // Actor Drone Position
+  obs.segment<tre::kNObsPos>(tre::kObsActorPos) = other_drone_quad_state_.p;
 
   if (!obs.array().isFinite().all()) {
     logger_.error("Observation is not finite");
@@ -247,17 +228,14 @@ bool TrackingEnv::getObs(Ref<Vector<>> obs) {
 }
 
 bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
-  // ===== Vision-based terms from the bounding box =====
-  const Scalar W = camera_->getWidth();
-  const Scalar H = camera_->getHeight();
+  const Vector<3> target_lin_vel = {0, 0, 0};
+  const Vector<3> target_ang_vel = {0, 0, 0};
 
-  // Vector<1> target_thrust(agi_quad_nominal_.m_ * 9.81);
-  Vector<1> target_thrust(9.81);
-
-  Scalar r_center = Scalar(0), r_area = Scalar(0), r_visible = Scalar(0);
+  const Vector<1> target_thrust(9.81);
+  const Vector<3> target_body_rate = {0.0, 0.0, 0.0};
 
   // Tracking Rewards
-  const Scalar pos_tracking_reward = pos_tracking_coeff_ * std::exp(-1.0 * (agi_quad_state_.p - target_pos).lpNorm<1>());
+  const Scalar pos_tracking_reward = pos_tracking_coeff_ * std::exp(-1.0 * (agi_quad_state_.p - other_drone_quad_state_.p).lpNorm<1>());
   const Scalar lin_vel_tracking_reward =
     lin_vel_tracking_coeff_ * (agi_quad_state_.v - target_lin_vel).norm();
   const Scalar ang_vel_tracking_reward =

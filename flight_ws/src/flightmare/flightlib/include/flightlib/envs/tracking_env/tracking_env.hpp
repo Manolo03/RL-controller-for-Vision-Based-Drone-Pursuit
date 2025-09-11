@@ -3,7 +3,6 @@
 // std lib
 #include <agilib/math/types.hpp>
 #include <agilib/utils/yaml.hpp>
-#include <functional>
 
 // flightlib
 #include "flightlib/envs/env_base.hpp"
@@ -34,15 +33,16 @@ enum RacingState : int {
   kObsRot = 3,
   kObsVel = 9,
   kObsOme = 12,
-  kNObsPrevAct = 15,
-  kObsBBox = 19,
+  kObsPrevAct = 15,
+  kObsActorPos = 19,
+  // kObsBBox = 19,
 
-  kNObs = 15 + 4 + 4, // 15 for current state, 4 for action dim, 4 for bbox
+  kNObs = 15 + 4 + 3, // 15 for current state, 4 for action dim, 3 for actor pos, // 4 bbox (removed)
   kNObsPos = 3,
   kNObsRot = 6,
   kNObsVel = 3,
   kNObsOme = 3,
-  kNObsBBox = 4
+  // kNObsBBox = 4
 };
 
 }  // namespace trackingenv
@@ -149,28 +149,23 @@ class TrackingEnv : public EnvBase {
   Scalar vel_max_ = 1.0;   // avg speed for AGI refs (can be tuned)
 
   // bounding box
-  Eigen::Vector4d last_bbox_px_; 
+  Eigen::Vector4d last_bbox_px_;
   bool last_bbox_valid_ = false;
 
   // rewards
   size_t curriculum_updates_ = 0;
   size_t step_counter_ = 0;
 
-  // --- Vision reward parameters ---
-  Scalar bbox_center_coeff_;
-  Scalar bbox_area_coeff_;
-  Scalar bbox_visible_bonus_;
-  Scalar bbox_lost_penalty_;
+  // Tracking
+  Scalar pos_tracking_coeff_;
+  Scalar lin_vel_tracking_coeff_;
+  Scalar ang_vel_tracking_coeff_;
+  Scalar thrust_tracking_coeff_;
+  Scalar body_tracking_coeff_;
 
-  Scalar bbox_center_tol_;
-  Scalar bbox_area_star_;
-  Scalar bbox_area_tol_;
-
-  // --- Action regularization ---
-  Scalar action_effort_coeff_;
-  Scalar action_smooth_coeff_;
-
-  // --- Penalties ---
+  // penalties
+  Scalar thrust_rate_coeff_;
+  Scalar body_rate_coeff_;
   Scalar collision_coeff_;
 
   std::vector<std::string> reward_names_;
