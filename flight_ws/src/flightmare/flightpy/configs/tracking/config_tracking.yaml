@@ -59,6 +59,7 @@ rewards:
     - "pos_tracking_z"
     - "lin_vel_tracking"
     - "ang_vel_tracking"
+    - "lin_vel_tracking_actor_camera"    
     - "thrust_tracking"
     - "body_rate_tracking"
     - "thrust_rate_cost"
@@ -70,6 +71,7 @@ rewards:
     pos_tracking_coeff_z: 2.0 
     lin_vel_tracking_coeff: 0 #-0.02 # -1e-3
     ang_vel_tracking_coeff: 0 #-0.02 #-1e-3
+    lin_vel_tracking_actor_camera_coeff: -0.2
     thrust_tracking_coeff:  -0.02 #-0.02 # -5e-3
     body_rate_tracking_coeff: -0.04 # -5e-3
     thrust_rate_coeff: 0 #-5e-3

@@ -136,6 +136,7 @@ class TrackingEnv : public EnvBase {
     reward_names.push_back("pos_tracking_z");
     reward_names.push_back("lin_vel_tracking");
     reward_names.push_back("ang_vel_tracking");
+    reward_names.push_back("lin_vel_tracking_actor_camera");
     reward_names.push_back("thrust_tracking");
     reward_names.push_back("body_rate_tracking");
     reward_names.push_back("thrust_rate_cost");
@@ -189,6 +190,7 @@ class TrackingEnv : public EnvBase {
   Scalar pos_tracking_coeff_z_;
   Scalar lin_vel_tracking_coeff_;
   Scalar ang_vel_tracking_coeff_;
+  Scalar lin_vel_tracking_actor_camera_coeff_;
   Scalar thrust_tracking_coeff_;
   Scalar body_tracking_coeff_;
 

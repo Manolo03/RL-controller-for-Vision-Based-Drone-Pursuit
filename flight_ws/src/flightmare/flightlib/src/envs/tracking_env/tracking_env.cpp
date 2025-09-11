@@ -106,6 +106,7 @@ bool TrackingEnv::loadRewardComponents(const Yaml& node) {
   loadRewardCoeff_(node_, "pos_tracking_coeff_z", pos_tracking_coeff_z_);
   loadRewardCoeff_(node_, "lin_vel_tracking_coeff", lin_vel_tracking_coeff_);
   loadRewardCoeff_(node_, "ang_vel_tracking_coeff", ang_vel_tracking_coeff_);
+  loadRewardCoeff_(node_, "lin_vel_tracking_actor_camera_coeff", lin_vel_tracking_actor_camera_coeff_);
 
   // Penalties
   loadRewardCoeff_(node_, "collision_coeff", collision_coeff_);
@@ -345,6 +346,14 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
   const Scalar ang_vel_tracking_reward =
     ang_vel_tracking_coeff_ * (agi_quad_state_.w - target_ang_vel).norm();
 
+  Scalar lin_vel_tracking_actor_camera;
+  if(d_xy+d_z<= 2.0 ){
+      lin_vel_tracking_actor_camera =
+      lin_vel_tracking_actor_camera_coeff_ * (agi_quad_state_.v - other_drone_quad_state_.v).norm();  
+  }else{
+      lin_vel_tracking_actor_camera = 0;
+  }
+
   // Action Cost to penalize high compensations and introduce stabilizations
   const Scalar thrust_tracking_reward =
     thrust_tracking_coeff_ *
@@ -367,10 +376,10 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
      this->prev_pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_))
       .norm();
 
-  const Scalar total_reward = pos_tracking_reward_xy + pos_tracking_reward_z + lin_vel_tracking_reward + ang_vel_tracking_reward + thrust_tracking_reward + body_rate_tracking_reward + thrust_rate_cost + body_rate_cost;
+  const Scalar total_reward = pos_tracking_reward_xy + pos_tracking_reward_z + lin_vel_tracking_reward + ang_vel_tracking_reward + lin_vel_tracking_actor_camera + thrust_tracking_reward + body_rate_tracking_reward + thrust_rate_cost + body_rate_cost;
 
   // NOTE: TOTAL REWARD ALWAYS AT THE END
-  reward << pos_tracking_reward_xy, pos_tracking_reward_z, lin_vel_tracking_reward, ang_vel_tracking_reward, thrust_tracking_reward, body_rate_tracking_reward, thrust_rate_cost, body_rate_cost, total_reward;
+  reward << pos_tracking_reward_xy, pos_tracking_reward_z, lin_vel_tracking_reward, ang_vel_tracking_reward, lin_vel_tracking_actor_camera, thrust_tracking_reward, body_rate_tracking_reward, thrust_rate_cost, body_rate_cost, total_reward;
   return true;
 }
 
