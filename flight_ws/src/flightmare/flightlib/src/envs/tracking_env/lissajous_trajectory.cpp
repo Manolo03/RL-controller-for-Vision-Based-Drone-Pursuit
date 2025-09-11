@@ -15,7 +15,7 @@ LissajousTrajectory::LissajousTrajectory(const Eigen::Vector3d& center,
                                          Scalar duration,
                                          Scalar avg_speed,
                                          unsigned seed)
-  : RandomTrajectory(Matrix<3,2>::Zero(), duration, avg_speed, seed),
+  : RandomTrajectory(Matrix<3,2>::Identity(), duration, avg_speed, seed),
     center_(center) {
   if (seed) {
     randomizePhases_(seed);

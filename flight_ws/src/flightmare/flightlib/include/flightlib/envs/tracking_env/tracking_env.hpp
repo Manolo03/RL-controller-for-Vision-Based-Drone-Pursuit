@@ -145,7 +145,7 @@ class TrackingEnv : public EnvBase {
   // std::unique_ptr<LissajousTrajectory> random_reference_;
 
   // random agi trajectory for the target
-  std::shared_ptr<WaypointRandomTrajectory> random_reference_;
+  std::shared_ptr<RandomTrajectory> random_reference_;
   Scalar vel_max_ = 1.0;   // avg speed for AGI refs (can be tuned)
 
   // bounding box

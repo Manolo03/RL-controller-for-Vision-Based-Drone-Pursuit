@@ -172,10 +172,10 @@ bool TrackingEnv::reset() {
   }
 
   unsigned seed = 1e6 * env_id_ + (unsigned)time(nullptr);
-  // const Eigen::Vector3d ctr = agi_quad_state_.p;
-  // random_reference_ = std::make_unique<LissajousTrajectory>(ctr, seed);
-  random_reference_ = std::make_unique<WaypointRandomTrajectory>(
-    0.8 * world_bounds_, max_t_, vel_max_, seed);
+  const Vector<tre::kNObsPos> ctr = agi_quad_state_.p;
+  random_reference_ = std::make_unique<LissajousTrajectory>(ctr, max_t_, vel_max_, seed);
+  // random_reference_ = std::make_unique<WaypointRandomTrajectory>(
+  //   0.8 * world_bounds_, max_t_, vel_max_, seed);
   other_drone_quad_state_ = random_reference_->getStartSetpoint().state;
   last_bbox_valid_ = false;
 
@@ -325,6 +325,7 @@ bool TrackingEnv::computeActorBBoxPixels_(Eigen::Vector4d& xyxy) {
   double xmin=1e12,ymin=1e12,xmax=-1e12,ymax=-1e12; int used=0;
   for (int i=0;i<UVZ.rows();++i) {
     const double u=UVZ(i,0), v=UVZ(i,1);
+    // TODO: Fix potential undef behavior warning
     if (!std::isfinite(u) || !std::isfinite(v)) continue;
     xmin=std::min(xmin,u); ymin=std::min(ymin,v);
     xmax=std::max(xmax,u); ymax=std::max(ymax,v);
