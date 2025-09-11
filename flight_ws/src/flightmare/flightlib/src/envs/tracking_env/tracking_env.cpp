@@ -208,6 +208,7 @@ bool TrackingEnv::reset() {
 
   unsigned seed = 1e6 * env_id_ + (unsigned)time(nullptr);
   const Vector<tre::kNObsPos> ctr = agi_quad_state_.p;
+  //random_reference_ = std::make_shared<ActorDronePath>(shrinkCentered(world_bounds_, 0.8), max_t_, vel_max_, seed);
   random_reference_ = std::make_unique<LissajousTrajectory>(0.8 * world_bounds_, max_t_, vel_max_, seed);
   // random_reference_ = std::make_unique<WaypointRandomTrajectory>(
   //   0.8 * world_bounds_, max_t_, vel_max_, seed);
