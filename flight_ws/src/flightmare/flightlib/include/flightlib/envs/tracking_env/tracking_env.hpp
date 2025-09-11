@@ -46,12 +46,19 @@ enum RacingState : int {
   kObsActorPos = 19,
   // kObsBBox = 19,
 
-  kNObs = 15 + 4 + 3, // 15 for current state, 4 for action dim, 3 for actor pos, // 4 bbox (removed)
   kNObsPos = 3,
   kNObsRot = 6,
   kNObsVel = 3,
   kNObsOme = 3,
+
+  // Index at which observations that require history to be saved
+  kBufObsStart = 15, // End of current state. Everything else is persisted for simplicity
+  kNBufObs = 4 + kNObsPos, // Dimension of observations to save (prev action + actor pos)
+  kObsBufferLength = 0, // Time length of the buffer. 0 means it's disabled
+
+  kNObs = kBufObsStart + kNBufObs * (kObsBufferLength+1)
   // kNObsBBox = 4
+
 };
 
 }  // namespace trackingenv
@@ -115,6 +122,9 @@ class TrackingEnv : public EnvBase {
   // Reward components (progress, view, state omega, etc.)
   bool loadRewardComponents(const Yaml &node);
 
+  // Extra Info
+  bool loadAdditionalParams(const Yaml &node);
+
   // ----------------------------------------------
 
 
@@ -160,6 +170,11 @@ class TrackingEnv : public EnvBase {
   // random agi trajectory for the target
   std::shared_ptr<RandomTrajectory> random_reference_;
   Scalar vel_max_ = 1.0;   // avg speed for AGI refs (can be tuned)
+
+  // For any observations that require history
+  std::deque<Eigen::VectorXd> obs_buffer_;
+  bool addToObsBuffer(const Eigen::VectorXd &curr_obs);
+  bool appendObsBufferToObs(Ref<Vector<>> obs);
 
   // bounding box
   Eigen::Vector4d last_bbox_px_;

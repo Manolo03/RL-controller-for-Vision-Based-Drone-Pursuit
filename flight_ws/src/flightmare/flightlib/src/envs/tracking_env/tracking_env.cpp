@@ -77,8 +77,14 @@ bool TrackingEnv::load(const Yaml& node) {
   valid &= loadRewardComponents(node);
   valid &= loadDynamicsRandomization(node);
   valid &= loadExtraInfo(node);
+  // valid &= loadAdditionalParams(node);
 
   reset();
+  return valid;
+}
+
+bool TrackingEnv::loadAdditionalParams(const Yaml &node) {
+  bool valid = true;
   return valid;
 }
 
@@ -229,7 +235,11 @@ bool TrackingEnv::reset() {
   other_drone_quad_state_ = random_reference_->getStartSetpoint().state;
   last_bbox_valid_ = false;
 
-  
+  obs_buffer_.clear();
+  for (size_t i = 0; i < tre::kObsBufferLength; ++i) {
+    obs_buffer_.push_back(Eigen::VectorXd::Zero(tre::kNBufObs));
+  }
+
   // reset agilib quad state
   if (!agi_simulator_->reset(agi_quad_state_)) {
     logger_.error("Cannot reset agi quadrotor");
@@ -245,6 +255,36 @@ bool TrackingEnv::reset() {
 
 
 bool TrackingEnv::reset(Ref<Vector<>> obs) { return reset(); }
+
+bool TrackingEnv::addToObsBuffer(const Eigen::VectorXd &curr_obs) {
+  obs_buffer_.push_front(curr_obs.segment<tre::kNBufObs>(tre::kBufObsStart));
+  if (obs_buffer_.size() > tre::kObsBufferLength) {
+    obs_buffer_.pop_back();
+  }
+  return true;
+}
+
+bool TrackingEnv::appendObsBufferToObs(Ref<Vector<>> obs) {
+  size_t currEnd = tre::kBufObsStart + tre::kNBufObs;
+  assert (obs_buffer_.size() == tre::kObsBufSize);
+  // Eigen::MatrixXd bufMat(tre::kNBufObs, tre::kObsBufferLength);
+  // Eigen::MatrixXd obsMat(tre::kNBufObs, tre::kObsBufferLength+1);
+  // obsMat.col(0) = obs.segment<tre::kNBufObs>(tre::kBufObsStart);
+  for (size_t i = 0; i < tre::kObsBufferLength; ++i) {
+    obs.segment<tre::kNBufObs>(currEnd) = obs_buffer_[i];
+    // bufMat.col(i) = obs_buffer_[i];
+    // obsMat.col(i+1) = obs.segment<tre::kNBufObs>(currEnd);
+    currEnd += tre::kNBufObs;
+  }
+
+  // Eigen::IOFormat cleanFmt(4, 0, " ", "\n");
+  // std::cout << "BUF MAT:\n";
+  // std::cout << bufMat.format(cleanFmt) << "\n\n";
+  // std::cout << "OBS HIS MAT:\n";
+  // std::cout << obsMat.format(cleanFmt) << "\n\n";
+
+  return true;
+}
 
 bool TrackingEnv::getObs(Ref<Vector<>> obs) {
   ScopedTicToc scoped_tic{obs_timer};
@@ -268,6 +308,9 @@ bool TrackingEnv::getObs(Ref<Vector<>> obs) {
 
   // Actor Drone Position
   obs.segment<tre::kNObsPos>(tre::kObsActorPos) = other_drone_quad_state_.p;
+
+  appendObsBufferToObs(obs);
+  addToObsBuffer(obs);
 
   if (!obs.array().isFinite().all()) {
     logger_.error("Observation is not finite");
