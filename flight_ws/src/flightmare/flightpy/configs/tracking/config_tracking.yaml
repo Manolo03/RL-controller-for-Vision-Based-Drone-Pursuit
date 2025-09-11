@@ -55,7 +55,8 @@ environment:
 # define reward components and their coefficients
 rewards:
   components:
-    - "pos_tracking"
+    - "pos_tracking_xy"
+    - "pos_tracking_z"
     - "lin_vel_tracking"
     - "ang_vel_tracking"
     - "thrust_tracking"
