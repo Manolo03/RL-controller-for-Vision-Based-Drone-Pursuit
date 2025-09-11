@@ -169,7 +169,8 @@ class TrackingEnv : public EnvBase {
   size_t step_counter_ = 0;
 
   // Tracking
-  Scalar pos_tracking_coeff_;
+  Scalar pos_tracking_coeff_xy_;
+  Scalar pos_tracking_coeff_z_;
   Scalar lin_vel_tracking_coeff_;
   Scalar ang_vel_tracking_coeff_;
   Scalar thrust_tracking_coeff_;

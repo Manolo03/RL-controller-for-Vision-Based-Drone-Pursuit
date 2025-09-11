@@ -45,6 +45,7 @@ class TrackingPilotMLP:
         self.cmd = np.zeros(4)
         self.prev_cmd = np.zeros(4)
         self.bb_hist = np.zeros((8, 4))
+        self.p_actor = np.zeros(3)
 
         self.p_actor = np.zeros(3)  # x, y, z actor drone position
 
@@ -114,6 +115,13 @@ class TrackingPilotMLP:
 
         rotation_matrix = R.from_quat(attitude).as_matrix().reshape((9,), order="F")[:6]
         self.state_obs = np.concatenate((position, rotation_matrix, velocity, omega))
+    
+    def actor_callback(self, data):
+        self.p_actor = np.array([
+            data.pose.position.x,
+            data.pose.position.y,
+            data.pose.position.z
+        ])
 
 
     def actor_callback(self, data):
@@ -156,6 +164,7 @@ class TrackingPilotMLP:
         # self.bb_hist[1:, :] = self.bb_hist[:-1, :]
         # self.bb_hist[0, :] = bounding_box
 
+        #obs = np.concatenate([self.state_obs,self.prev_cmd])[np.newaxis, :]
         obs = np.concatenate([self.state_obs,self.prev_cmd, self.p_actor])[np.newaxis, :]
         #for detect task :
         #    obs = np.concatenate([self.state_obs, self.prev_cmd, self.bb_hist.flatten()])[np.newaxis, :]
