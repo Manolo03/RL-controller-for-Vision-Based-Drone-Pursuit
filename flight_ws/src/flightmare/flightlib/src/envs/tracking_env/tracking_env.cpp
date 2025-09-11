@@ -104,6 +104,9 @@ bool TrackingEnv::loadRewardComponents(const Yaml& node) {
   // Tracking Rewards
   loadRewardCoeff_(node_, "pos_tracking_coeff_xy", pos_tracking_coeff_xy_);
   loadRewardCoeff_(node_, "pos_tracking_coeff_z", pos_tracking_coeff_z_);
+  loadRewardCoeff_(node_, "bbox_center_offset_coeff", bbox_center_offset_coeff_);
+  loadRewardCoeff_(node_, "bbox_center_motion_coeff", bbox_center_motion_coeff_);
+
   loadRewardCoeff_(node_, "lin_vel_tracking_coeff", lin_vel_tracking_coeff_);
   loadRewardCoeff_(node_, "ang_vel_tracking_coeff", ang_vel_tracking_coeff_);
   loadRewardCoeff_(node_, "lin_vel_tracking_actor_camera_coeff", lin_vel_tracking_actor_camera_coeff_);
@@ -142,6 +145,7 @@ bool TrackingEnv::step(const Ref<const Vector<>> act, Ref<Vector<>> obs,
   // build actor corners in WORLD, project, compute bbox pixels
   last_bbox_valid_ = computeActorBBoxPixels_(last_bbox_px_);  // helper below
 
+
   timer_obs->tic();
   getObs(obs);
   timer_obs->toc();
@@ -153,6 +157,14 @@ bool TrackingEnv::step(const Ref<const Vector<>> act, Ref<Vector<>> obs,
   timer_rew->tic();
   computeReward(reward);
   timer_rew->toc();
+
+  if (last_bbox_valid_) {
+    prev_bb_center_px_ = Eigen::Vector2d{
+      0.5 * (last_bbox_px_[0] + last_bbox_px_[2]) / camera_->getWidth(),
+      0.5 * (last_bbox_px_[1] + last_bbox_px_[3]) / camera_->getHeight()
+    };
+  }
+  prev_t_ = agi_cmd_.t;
 
   prev_pi_act_ = pi_act_;
   prev_agi_quad_state_ = agi_quad_state_;
@@ -254,6 +266,11 @@ bool TrackingEnv::reset() {
   // Reset the last action
   prev_pi_act_.setZero();
 
+  // NOTE : added this part (to check)
+  prev_bb_center_px_.setZero();
+  prev_t_ = 0.0;
+  // -------------------------------
+
   flight_mode_ = tre::kFlying;
   return true;
 }
@@ -345,7 +362,9 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
   const Vector<3> target_body_rate = {0.0, 0.0, 0.0};
 
 
-  // Tracking Rewards
+
+
+  // Position Tracking Rewards
   const Scalar d_des = 1.5;
 
   const Eigen::Vector3d delta = agi_quad_state_.p - other_drone_quad_state_.p;
@@ -355,6 +374,42 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
 
   const Scalar pos_tracking_reward_xy = pos_tracking_coeff_xy_ * 2/3 * (h_of(d_xy, d_des) + p_of(d_xy, d_des));
   const Scalar pos_tracking_reward_z = pos_tracking_coeff_z_ * 1/3 * std::exp(-(d_z * d_z) / (2.0 * 0.3 * 0.3));
+
+  // Bounding Box Position Reward
+
+  Scalar bbox_center_offset_reward = 0; 
+  if (last_bbox_valid_) {
+    Eigen::Vector2d center_bb = { // normalized
+    0.5 * (last_bbox_px_[0] + last_bbox_px_[2]) / camera_->getWidth(),
+    0.5 * (last_bbox_px_[1] + last_bbox_px_[3]) / camera_->getHeight()
+    };
+    Eigen::Vector2d center_img = {0.5, 0.5}; // normalized image center
+
+    const Scalar d_center = (center_bb - center_img).lpNorm<1>();
+    bbox_center_offset_reward = bbox_center_offset_coeff_ * std::exp(-(d_center * d_center) / (2.0 * 0.3 * 0.3 )); // TODO tune the gaussian parameters
+  }
+
+
+
+
+  // Bounding Box Motion Reward (Velocity of center in image space)
+  Scalar bbox_center_motion_reward = 0.0;
+  if (last_bbox_valid_ && prev_t_ > 0.0) {
+    const Scalar dt = sim_dt_;  // oppure agi_cmd_.t - prev_t_
+    Eigen::Vector2d curr_bb_center = { // normalized
+    0.5 * (last_bbox_px_[0] + last_bbox_px_[2]) / camera_->getWidth(),
+    0.5 * (last_bbox_px_[1] + last_bbox_px_[3]) / camera_->getHeight()
+    };
+
+    Eigen::Vector2d vel_bb = (curr_bb_center - prev_bb_center_px_) / dt;
+    const Scalar vel_norm = vel_bb.lpNorm<1>();
+    bbox_center_motion_reward = bbox_center_motion_coeff_ * (1.0 / dt) * std::exp(-(vel_norm * vel_norm) / (2.0 * 0.3 * 0.3 ));
+  }
+
+
+
+
+
 
   const Scalar lin_vel_tracking_reward =
     lin_vel_tracking_coeff_ * (agi_quad_state_.v - target_lin_vel).norm();
@@ -391,10 +446,10 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
      this->prev_pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_))
       .norm();
 
-  const Scalar total_reward = pos_tracking_reward_xy + pos_tracking_reward_z + lin_vel_tracking_reward + ang_vel_tracking_reward + lin_vel_tracking_actor_camera + thrust_tracking_reward + body_rate_tracking_reward + thrust_rate_cost + body_rate_cost;
+  const Scalar total_reward = pos_tracking_reward_xy + pos_tracking_reward_z + bbox_center_offset_reward + bbox_center_motion_reward + lin_vel_tracking_reward + ang_vel_tracking_reward + lin_vel_tracking_actor_camera + thrust_tracking_reward + body_rate_tracking_reward + thrust_rate_cost + body_rate_cost;
 
   // NOTE: TOTAL REWARD ALWAYS AT THE END
-  reward << pos_tracking_reward_xy, pos_tracking_reward_z, lin_vel_tracking_reward, ang_vel_tracking_reward, lin_vel_tracking_actor_camera, thrust_tracking_reward, body_rate_tracking_reward, thrust_rate_cost, body_rate_cost, total_reward;
+  reward << pos_tracking_reward_xy, pos_tracking_reward_z, bbox_center_offset_reward, bbox_center_motion_reward, lin_vel_tracking_reward, ang_vel_tracking_reward, lin_vel_tracking_actor_camera, thrust_tracking_reward, body_rate_tracking_reward, thrust_rate_cost, body_rate_cost, total_reward;
   return true;
 }
 

@@ -134,6 +134,8 @@ class TrackingEnv : public EnvBase {
     std::vector<std::string> reward_names;
     reward_names.push_back("pos_tracking_xy");
     reward_names.push_back("pos_tracking_z");
+    reward_names.push_back("bbox_center_offset");
+    reward_names.push_back("bbox_center_motion");
     reward_names.push_back("lin_vel_tracking");
     reward_names.push_back("ang_vel_tracking");
     reward_names.push_back("lin_vel_tracking_actor_camera");
@@ -177,6 +179,11 @@ class TrackingEnv : public EnvBase {
   bool addToObsBuffer(const Eigen::VectorXd &curr_obs);
   bool appendObsBufferToObs(Ref<Vector<>> obs);
 
+
+  // Bounding Box Velocity Reward
+  Eigen::Vector2d prev_bb_center_px_ = Eigen::Vector2d::Zero();
+  Scalar prev_t_ = 0.0; 
+
   // bounding box
   Eigen::Vector4d last_bbox_px_;
   bool last_bbox_valid_ = false;
@@ -188,6 +195,8 @@ class TrackingEnv : public EnvBase {
   // Tracking
   Scalar pos_tracking_coeff_xy_;
   Scalar pos_tracking_coeff_z_;
+  Scalar bbox_center_offset_coeff_;
+  Scalar bbox_center_motion_coeff_;
   Scalar lin_vel_tracking_coeff_;
   Scalar ang_vel_tracking_coeff_;
   Scalar lin_vel_tracking_actor_camera_coeff_;
