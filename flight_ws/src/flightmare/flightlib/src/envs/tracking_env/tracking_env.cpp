@@ -26,6 +26,20 @@ static inline void writeTrajectoryCSV(const agi::ActorDronePath& traj,
 namespace flightlib {
 namespace tre = trackingenv;
 
+static Scalar h_of(Scalar x, Scalar d_des=1.5) {
+  const Scalar ax = std::abs(x);
+  return (ax < d_des)
+        ? std::exp(-Scalar(3.0) * std::abs(ax - d_des))
+        : Scalar(0.0);
+}
+
+static Scalar p_of(Scalar x, Scalar d_des=1.5) {
+  const Scalar ax = std::abs(x);
+  return (ax >= d_des)
+        ? std::exp(-std::abs(ax - d_des))
+        : Scalar(0.0);
+}
+
 TrackingEnv::TrackingEnv()
   : TrackingEnv((fs::path(getenv("FLIGHTMARE_PATH")) /
                  fs::path("flightpy/configs/tracking/config_tracking.yaml"))
@@ -63,8 +77,14 @@ bool TrackingEnv::load(const Yaml& node) {
   valid &= loadRewardComponents(node);
   valid &= loadDynamicsRandomization(node);
   valid &= loadExtraInfo(node);
+  // valid &= loadAdditionalParams(node);
 
   reset();
+  return valid;
+}
+
+bool TrackingEnv::loadAdditionalParams(const Yaml &node) {
+  bool valid = true;
   return valid;
 }
 
@@ -82,9 +102,11 @@ bool TrackingEnv::loadRewardComponents(const Yaml& node) {
   yamlCheck(valid, "rewards", "components");
 
   // Tracking Rewards
-  loadRewardCoeff_(node_, "pos_tracking_coeff", pos_tracking_coeff_);
+  loadRewardCoeff_(node_, "pos_tracking_coeff_xy", pos_tracking_coeff_xy_);
+  loadRewardCoeff_(node_, "pos_tracking_coeff_z", pos_tracking_coeff_z_);
   loadRewardCoeff_(node_, "lin_vel_tracking_coeff", lin_vel_tracking_coeff_);
   loadRewardCoeff_(node_, "ang_vel_tracking_coeff", ang_vel_tracking_coeff_);
+  loadRewardCoeff_(node_, "lin_vel_tracking_actor_camera_coeff", lin_vel_tracking_actor_camera_coeff_);
 
   // Penalties
   loadRewardCoeff_(node_, "collision_coeff", collision_coeff_);
@@ -208,14 +230,20 @@ bool TrackingEnv::reset() {
 
   unsigned seed = 1e6 * env_id_ + (unsigned)time(nullptr);
   const Vector<tre::kNObsPos> ctr = agi_quad_state_.p;
-  //random_reference_ = std::make_shared<ActorDronePath>(shrinkCentered(world_bounds_, 0.8), max_t_, vel_max_, seed);
-  random_reference_ = std::make_unique<LissajousTrajectory>(0.8 * world_bounds_, max_t_, vel_max_, seed);
+  random_reference_ = std::make_unique<LissajousTrajectory>(
+    0.8 * world_bounds_, max_t_, vel_max_, seed,
+    agi_quad_state_.p, agi_quad_state_.R()); // Init in front of the camera drone
+  // random_reference_ = std::make_unique<LissajousTrajectory>(0.8 * world_bounds_, max_t_, vel_max_, seed); 
   // random_reference_ = std::make_unique<WaypointRandomTrajectory>(
   //   0.8 * world_bounds_, max_t_, vel_max_, seed);
   other_drone_quad_state_ = random_reference_->getStartSetpoint().state;
   last_bbox_valid_ = false;
 
-  
+  obs_buffer_.clear();
+  for (size_t i = 0; i < tre::kObsBufferLength; ++i) {
+    obs_buffer_.push_back(Eigen::VectorXd::Zero(tre::kNBufObs));
+  }
+
   // reset agilib quad state
   if (!agi_simulator_->reset(agi_quad_state_)) {
     logger_.error("Cannot reset agi quadrotor");
@@ -231,6 +259,36 @@ bool TrackingEnv::reset() {
 
 
 bool TrackingEnv::reset(Ref<Vector<>> obs) { return reset(); }
+
+bool TrackingEnv::addToObsBuffer(const Eigen::VectorXd &curr_obs) {
+  obs_buffer_.push_front(curr_obs.segment<tre::kNBufObs>(tre::kBufObsStart));
+  if (obs_buffer_.size() > tre::kObsBufferLength) {
+    obs_buffer_.pop_back();
+  }
+  return true;
+}
+
+bool TrackingEnv::appendObsBufferToObs(Ref<Vector<>> obs) {
+  size_t currEnd = tre::kBufObsStart + tre::kNBufObs;
+  assert (obs_buffer_.size() == tre::kObsBufSize);
+  // Eigen::MatrixXd bufMat(tre::kNBufObs, tre::kObsBufferLength);
+  // Eigen::MatrixXd obsMat(tre::kNBufObs, tre::kObsBufferLength+1);
+  // obsMat.col(0) = obs.segment<tre::kNBufObs>(tre::kBufObsStart);
+  for (size_t i = 0; i < tre::kObsBufferLength; ++i) {
+    obs.segment<tre::kNBufObs>(currEnd) = obs_buffer_[i];
+    // bufMat.col(i) = obs_buffer_[i];
+    // obsMat.col(i+1) = obs.segment<tre::kNBufObs>(currEnd);
+    currEnd += tre::kNBufObs;
+  }
+
+  // Eigen::IOFormat cleanFmt(4, 0, " ", "\n");
+  // std::cout << "BUF MAT:\n";
+  // std::cout << bufMat.format(cleanFmt) << "\n\n";
+  // std::cout << "OBS HIS MAT:\n";
+  // std::cout << obsMat.format(cleanFmt) << "\n\n";
+
+  return true;
+}
 
 bool TrackingEnv::getObs(Ref<Vector<>> obs) {
   ScopedTicToc scoped_tic{obs_timer};
@@ -255,6 +313,9 @@ bool TrackingEnv::getObs(Ref<Vector<>> obs) {
   // Actor Drone Position
   obs.segment<tre::kNObsPos>(tre::kObsActorPos) = other_drone_quad_state_.p;
 
+  appendObsBufferToObs(obs);
+  addToObsBuffer(obs);
+
   if (!obs.array().isFinite().all()) {
     logger_.error("Observation is not finite");
     std::cerr << agi_quad_state_ << std::endl;
@@ -271,14 +332,30 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
   const Vector<1> target_thrust(9.81);
   const Vector<3> target_body_rate = {0.0, 0.0, 0.0};
 
+
   // Tracking Rewards
   const Scalar d_des = 1.5; 
-  const Scalar d = (agi_quad_state_.p - other_drone_quad_state_.p).lpNorm<1>();
-  const Scalar pos_tracking_reward = pos_tracking_coeff_ * std::exp(-1.0 * std::abs(d - d_des));
+
+  const Eigen::Vector3d delta = agi_quad_state_.p - other_drone_quad_state_.p;
+
+  const Scalar d_xy = delta.head<2>().lpNorm<1>();  // L1 in XY
+  const Scalar d_z  = std::abs(delta.z()); // L1 in Z
+
+  const Scalar pos_tracking_reward_xy = pos_tracking_coeff_xy_ * 2/3 * (h_of(d_xy, d_des) + p_of(d_xy, d_des));
+  const Scalar pos_tracking_reward_z = pos_tracking_coeff_z_ * 1/3 * std::exp(-(d_z * d_z) / (2.0 * 0.3 * 0.3));
+
   const Scalar lin_vel_tracking_reward =
     lin_vel_tracking_coeff_ * (agi_quad_state_.v - target_lin_vel).norm();
   const Scalar ang_vel_tracking_reward =
     ang_vel_tracking_coeff_ * (agi_quad_state_.w - target_ang_vel).norm();
+
+  Scalar lin_vel_tracking_actor_camera;
+  if(d_xy+d_z<= 2.0 ){
+      lin_vel_tracking_actor_camera =
+      lin_vel_tracking_actor_camera_coeff_ * (agi_quad_state_.v - other_drone_quad_state_.v).norm();  
+  }else{
+      lin_vel_tracking_actor_camera = 0;
+  }
 
   // Action Cost to penalize high compensations and introduce stabilizations
   const Scalar thrust_tracking_reward =
@@ -302,15 +379,10 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
      this->prev_pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_))
       .norm();
 
-  const Scalar total_reward = pos_tracking_reward + lin_vel_tracking_reward +
-                              ang_vel_tracking_reward + thrust_tracking_reward +
-                              body_rate_tracking_reward + thrust_rate_cost +
-                              body_rate_cost;
+  const Scalar total_reward = pos_tracking_reward_xy + pos_tracking_reward_z + lin_vel_tracking_reward + ang_vel_tracking_reward + lin_vel_tracking_actor_camera + thrust_tracking_reward + body_rate_tracking_reward + thrust_rate_cost + body_rate_cost;
 
   // NOTE: TOTAL REWARD ALWAYS AT THE END
-  reward << pos_tracking_reward, lin_vel_tracking_reward,
-    ang_vel_tracking_reward, thrust_tracking_reward, body_rate_tracking_reward,
-    thrust_rate_cost, body_rate_cost, total_reward;
+  reward << pos_tracking_reward_xy, pos_tracking_reward_z, lin_vel_tracking_reward, ang_vel_tracking_reward, lin_vel_tracking_actor_camera, thrust_tracking_reward, body_rate_tracking_reward, thrust_rate_cost, body_rate_cost, total_reward;
   return true;
 }
 

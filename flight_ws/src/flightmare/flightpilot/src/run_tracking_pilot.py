@@ -22,6 +22,9 @@ import time
 
 
 class TrackingPilotMLP:
+    PERSISTENT_OBS_DIM = 7
+    OBSERVATION_BUFFER_LENGTH = 2
+
     def __init__(self, policy, quad_config, env_config, mean_obs, var_obs):
         self.policy = policy
         self.quad_config = quad_config
@@ -39,12 +42,17 @@ class TrackingPilotMLP:
 
         self.cmd_id = 0
 
+        self.observation_buffer = deque(maxlen=TrackingPilotMLP.OBSERVATION_BUFFER_LENGTH)
+        for _ in range(TrackingPilotMLP.OBSERVATION_BUFFER_LENGTH):
+            self.observation_buffer.append(np.zeros(TrackingPilotMLP.PERSISTENT_OBS_DIM))
+
         self.state_obs = np.zeros(
             15,
         )
         self.cmd = np.zeros(4)
         self.prev_cmd = np.zeros(4)
         self.bb_hist = np.zeros((8, 4))
+        self.p_actor = np.zeros(3)
 
         self.p_actor = np.zeros(3)  # x, y, z actor drone position
 
@@ -76,7 +84,7 @@ class TrackingPilotMLP:
         #     "/drone_detector/detections", BoundingBoxes, self.detection_callback, queue_size=1
         # )
         self.actor_state_sub_ = rospy.Subscriber(
-            "/actor_7/agiros_pilot/state", QuadState, self.actor_callback, queue_size=1
+            "/actor_7/agiros_pilot/state", QuadState, self.actor_callback, queue_size=1 # offboard instead of actor_7 with real drone
         )
 
         # Start Signal Subscriber
@@ -115,6 +123,13 @@ class TrackingPilotMLP:
         rotation_matrix = R.from_quat(attitude).as_matrix().reshape((9,), order="F")[:6]
         self.state_obs = np.concatenate((position, rotation_matrix, velocity, omega))
 
+    def actor_callback(self, data):
+        self.p_actor = np.array([
+            data.pose.position.x,
+            data.pose.position.y,
+            data.pose.position.z
+        ])
+
 
     def actor_callback(self, data):
         self.p_actor = np.array([
@@ -127,7 +142,7 @@ class TrackingPilotMLP:
     #     Callback function for the detection subscriber. This function is called
     #     whenever a new detection is received. Upon each received detection a command is published.
     #     """
-        
+
     #     if len(msg.bounding_boxes) == 0:
     #         bbox = BoundingBox()
     #         bbox.xmin = 0
@@ -136,7 +151,7 @@ class TrackingPilotMLP:
     #         bbox.ymax = 0
     #     else:
     #         bbox = msg.bounding_boxes[0]
-        
+
     #     bounding_box = np.array(
     #         [
     #             bbox.xmin / 1280,
@@ -156,7 +171,11 @@ class TrackingPilotMLP:
         # self.bb_hist[1:, :] = self.bb_hist[:-1, :]
         # self.bb_hist[0, :] = bounding_box
 
-        obs = np.concatenate([self.state_obs,self.prev_cmd, self.p_actor])[np.newaxis, :]
+        #obs = np.concatenate([self.state_obs,self.prev_cmd])[np.newaxis, :]
+        toSaveObs = (self.prev_cmd, self.p_actor)
+        obs = np.concatenate([self.state_obs, *toSaveObs, *(o for o in reversed(self.observation_buffer))])[np.newaxis, :]
+        self.observation_buffer.append(np.concatenate([*toSaveObs]))
+
         #for detect task :
         #    obs = np.concatenate([self.state_obs, self.prev_cmd, self.bb_hist.flatten()])[np.newaxis, :]
         obs = (obs - self.mean_obs) / np.sqrt(self.var_obs + 1e-8)
@@ -167,7 +186,7 @@ class TrackingPilotMLP:
             self.cmd = (action * self.act_std_ + self.act_mean_)[0, :]
 
         # print(self.cmd)
-         
+
         if self.start_rl_policy and obs is not None:
             # publish the command before running the policy
             cmd_msg = Command()

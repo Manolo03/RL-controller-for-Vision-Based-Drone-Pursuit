@@ -16,12 +16,6 @@ catkin_simple()
 
 include_directories(${catkin_INCLUDE_DIRS})
 
-## Installa i nodi Python (aggiungi qui eventuali altri script)
-catkin_install_python(PROGRAMS
-  src/run_tracking_pilot.py
-  DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
-)
-
 ## catkin_simple helpers
 cs_install()
 cs_export()
