@@ -23,7 +23,11 @@ std::uniform_real_distribution<Scalar> U01(0.0, 1.0);
 Eigen::Vector3d minb = bounds.col(0);
 Eigen::Vector3d maxb = bounds.col(1);
 Eigen::Vector3d span = maxb - minb;
+
 Eigen::Vector3d margin = 0.1 * span;   // 10% margin
+// const Eigen::Vector3d shrink = Eigen::Vector3d::Constant(1.0);
+// Eigen::Vector3d inner_min = minb + shrink;
+// Eigen::Vector3d inner_max = maxb - shrink;
 
 // pick random center inside bounds minus margin
 for (int i = 0; i < 3; i++) {
