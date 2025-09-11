@@ -12,27 +12,38 @@ static inline Matrix<3,3> yawToR(Scalar yaw) {
 // CUSTOM TRAJECTORY FOR THE ACTOR DRONE TO FOLLOW
 // Lissajous curve, see e.g. https://en.wikipedia.org/wiki/Lissajous_curve
 LissajousTrajectory::LissajousTrajectory(const Matrix<3,2>& bounds,
-                                         Scalar duration,
-                                         Scalar avg_speed,
-                                         unsigned seed)
-  : RandomTrajectory(bounds, duration, avg_speed, seed) {
+  Scalar duration,
+  Scalar avg_speed,
+  unsigned seed)
+: RandomTrajectory(bounds, duration, avg_speed, seed) 
+{
+std::mt19937 rng(seed ? seed : std::random_device{}());
+std::uniform_real_distribution<Scalar> U01(0.0, 1.0);
 
-  // Compute center of bounds
-  center_ = bounds.rowwise().mean();
+Eigen::Vector3d minb = bounds.col(0);
+Eigen::Vector3d maxb = bounds.col(1);
+Eigen::Vector3d span = maxb - minb;
+Eigen::Vector3d margin = 0.1 * span;   // 10% margin
 
-  // Scale amplitudes so that oscillations stay inside bounds (with margin)
-  Eigen::Vector3d span = bounds.col(1) - bounds.col(0);
-  Eigen::Vector3d margin = 0.1 * span;   // 10% margin
-
-  Ax_ = 0.5 * (span.x() - margin.x());
-  Ay_ = 0.5 * (span.y() - margin.y());
-  Az_ = 0.5 * (span.z() - margin.z());
-
-  // Randomize phases if seed provided
-  if (seed) {
-    randomizePhases_(seed);
-  }
+// pick random center inside bounds minus margin
+for (int i = 0; i < 3; i++) {
+center_[i] = minb[i] + margin[i] + U01(rng) * (span[i] - 2.0 * margin[i]);
 }
+
+// amplitudes = distance to closest bound (so it always fits)
+Ax_ = std::min(center_.x() - minb.x(), maxb.x() - center_.x()) - margin.x();
+Ay_ = std::min(center_.y() - minb.y(), maxb.y() - center_.y()) - margin.y();
+Az_ = std::min(center_.z() - minb.z(), maxb.z() - center_.z()) - margin.z();
+
+Ax_ = std::max<Scalar>(0.1, Ax_);  // avoid degenerate values
+Ay_ = std::max<Scalar>(0.1, Ay_);
+Az_ = std::max<Scalar>(0.1, Az_);
+
+if (seed) {
+randomizePhases_(seed);
+}
+}
+
 
 void LissajousTrajectory::randomizePhases_(unsigned seed) {
   std::mt19937 rng(seed);
