@@ -11,12 +11,24 @@ static inline Matrix<3,3> yawToR(Scalar yaw) {
 
 // CUSTOM TRAJECTORY FOR THE ACTOR DRONE TO FOLLOW
 // Lissajous curve, see e.g. https://en.wikipedia.org/wiki/Lissajous_curve
-LissajousTrajectory::LissajousTrajectory(const Eigen::Vector3d& center,
+LissajousTrajectory::LissajousTrajectory(const Matrix<3,2>& bounds,
                                          Scalar duration,
                                          Scalar avg_speed,
                                          unsigned seed)
-  : RandomTrajectory(Matrix<3,2>::Identity(), duration, avg_speed, seed),
-    center_(center) {
+  : RandomTrajectory(bounds, duration, avg_speed, seed) {
+
+  // Compute center of bounds
+  center_ = bounds.rowwise().mean();
+
+  // Scale amplitudes so that oscillations stay inside bounds (with margin)
+  Eigen::Vector3d span = bounds.col(1) - bounds.col(0);
+  Eigen::Vector3d margin = 0.1 * span;   // 10% margin
+
+  Ax_ = 0.5 * (span.x() - margin.x());
+  Ay_ = 0.5 * (span.y() - margin.y());
+  Az_ = 0.5 * (span.z() - margin.z());
+
+  // Randomize phases if seed provided
   if (seed) {
     randomizePhases_(seed);
   }
