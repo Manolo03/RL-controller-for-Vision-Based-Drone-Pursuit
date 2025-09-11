@@ -15,6 +15,7 @@ class TrackingVecEnv : public VecEnvBase<TrackingEnv> {
   TrackingVecEnv(const std::string& cfg);
   ~TrackingVecEnv();
 
+  bool getActorState(Ref<MatrixRowMajor<>> quadstate) const;
   void setTestMode(bool test_mode);
 
  private:

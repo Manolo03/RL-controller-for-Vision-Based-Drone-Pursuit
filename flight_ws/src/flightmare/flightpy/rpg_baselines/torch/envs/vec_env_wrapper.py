@@ -57,6 +57,7 @@ class FlightEnvVec(VecEnv):
         )
 
         self._quadstate = np.zeros([self.num_envs, 45], dtype=np.float64)
+        self._actorstate = np.zeros([self.num_envs, 45], dtype=np.float64)
         self._quadact = np.zeros([self.num_envs, 4], dtype=np.float64)
         self._flightmodes = np.zeros([self.num_envs, 1], dtype=np.float64)
         self._imu = np.zeros([self.num_envs, 6], dtype=np.float64)
@@ -392,6 +393,10 @@ class FlightEnvVec(VecEnv):
         self.wrapper.getQuadState(self._quadstate)
         return self._quadstate.astype(np.float64)
 
+    def get_actor_state(self):
+        self.wrapper.getActorState(self._actorstate)
+        return self._actorstate.astype(np.float64)
+
     def get_flight_modes(self):
         self.wrapper.getFlightmode(self._flightmodes)
         return self._flightmodes.copy()
@@ -450,7 +455,7 @@ class FlightEnvVec(VecEnv):
                 corners.sort(key=lambda x: (x[0], x[1]), reverse=True)
                 sorted_corners[i] = np.array(corners).reshape(-1, 2)
             corners_in_view = sorted_corners
-            
+
         corners_in_view = corners_in_view[:, :n_keep_gates*4, :]
 
         if device is not None:

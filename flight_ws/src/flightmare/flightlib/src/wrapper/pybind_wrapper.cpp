@@ -31,6 +31,7 @@ PYBIND11_MODULE(flightgym, m) {
     .def("getObs", &TrackingVecEnv::getObs)
     .def("getQuadAct", &TrackingVecEnv::getQuadAct)
     .def("getQuadState", &TrackingVecEnv::getQuadState)
+    .def("getActorState", &TrackingVecEnv::getActorState)
     .def("setQuadState", &TrackingVecEnv::setQuadState)
     .def("getNumOfEnvs", &TrackingVecEnv::getNumOfEnvs)
     .def("getObsDim", &TrackingVecEnv::getObsDim)

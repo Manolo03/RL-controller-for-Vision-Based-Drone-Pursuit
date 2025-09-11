@@ -1,5 +1,27 @@
 #include "flightlib/envs/tracking_env/tracking_env.hpp"
+
 #include <algorithm>
+#include <ctime>
+#include <fstream>
+#include <iomanip>
+
+#include "flightlib/envs/tracking_env/actor_drone_path.hpp"
+
+static inline void writeTrajectoryCSV(const agi::ActorDronePath& traj,
+                                      const std::string& filepath,
+                                      int N = 1500) {
+  std::ofstream f(filepath);
+  f << std::fixed << std::setprecision(6);
+  f << "t,x,y,z\n";
+  const double T = static_cast<double>(traj.duration());
+  if (N < 2) N = 2;
+  for (int i = 0; i < N; ++i) {
+    double t = (T * i) / (N - 1);
+    Eigen::Vector3d p = traj.sampleAt(t);
+    f << t << "," << p.x() << "," << p.y() << "," << p.z() << "\n";
+  }
+}
+
 
 namespace flightlib {
 namespace tre = trackingenv;
@@ -46,7 +68,8 @@ bool TrackingEnv::load(const Yaml& node) {
   return valid;
 }
 
-bool TrackingEnv::loadRewardCoeff_(const Yaml &node_, const std::string &key, Scalar &dest) {
+bool TrackingEnv::loadRewardCoeff_(const Yaml& node_, const std::string& key,
+                                   Scalar& dest) {
   bool rval = node_["rewards"]["coeffs"][key].getIfDefined(dest);
   yamlCheck(rval, "rewards | coeffs", key);
   return rval;
@@ -85,12 +108,14 @@ bool TrackingEnv::step(const Ref<const Vector<>> act, Ref<Vector<>> obs,
 
   if (random_reference_) {
     // Pass the actor’s previous state; the ref will give you a Setpoint
-    const auto sp = random_reference_->getSetpoint(other_drone_quad_state_, agi_cmd_.t);
+    const auto sp =
+      random_reference_->getSetpoint(other_drone_quad_state_, agi_cmd_.t);
     other_drone_quad_state_ = sp.state;
   }
 
   // update camera pose for projection
-  camera_->updatePose(agi_quad_state_.R(), agi_quad_state_.p, Eigen::Vector3d::Zero());
+  camera_->updatePose(agi_quad_state_.R(), agi_quad_state_.p,
+                      Eigen::Vector3d::Zero());
 
   // build actor corners in WORLD, project, compute bbox pixels
   last_bbox_valid_ = computeActorBBoxPixels_(last_bbox_px_);  // helper below
@@ -158,6 +183,16 @@ bool TrackingEnv::stepSimulation(const Ref<const Vector<>> act) {
 }
 
 
+inline Eigen::Matrix<double, 3, 2> shrinkCentered(Eigen::Matrix<double, 3, 2> W,
+                                                  double s) {
+  const Eigen::Vector3d c = 0.5 * (W.col(0) + W.col(1));
+  const Eigen::Vector3d r = 0.5 * (W.col(1) - W.col(0)) * s;
+  W.col(0) = c - r;
+  W.col(1) = c + r;
+  return W;
+}
+
+
 bool TrackingEnv::reset() {
   ScopedTicToc scoped_tic{reset_timer};
 
@@ -179,6 +214,7 @@ bool TrackingEnv::reset() {
   other_drone_quad_state_ = random_reference_->getStartSetpoint().state;
   last_bbox_valid_ = false;
 
+  
   // reset agilib quad state
   if (!agi_simulator_->reset(agi_quad_state_)) {
     logger_.error("Cannot reset agi quadrotor");
@@ -244,16 +280,36 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
     ang_vel_tracking_coeff_ * (agi_quad_state_.w - target_ang_vel).norm();
 
   // Action Cost to penalize high compensations and introduce stabilizations
-  const Scalar thrust_tracking_reward = thrust_tracking_coeff_ * (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) - target_thrust).norm();
-  const Scalar body_rate_tracking_reward = body_tracking_coeff_ * (this->pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_) - target_body_rate).norm();
+  const Scalar thrust_tracking_reward =
+    thrust_tracking_coeff_ *
+    (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) - target_thrust)
+      .norm();
+  const Scalar body_rate_tracking_reward =
+    body_tracking_coeff_ *
+    (this->pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_) -
+     target_body_rate)
+      .norm();
 
-  const Scalar thrust_rate_cost = thrust_rate_coeff_ * (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) - this->prev_pi_act_.segment(thrust_act_idx_, thrust_act_ndim_)).norm();
-  const Scalar body_rate_cost = body_rate_coeff_ * (this->pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_) - this->prev_pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_)).norm();
+  const Scalar thrust_rate_cost =
+    thrust_rate_coeff_ *
+    (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) -
+     this->prev_pi_act_.segment(thrust_act_idx_, thrust_act_ndim_))
+      .norm();
+  const Scalar body_rate_cost =
+    body_rate_coeff_ *
+    (this->pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_) -
+     this->prev_pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_))
+      .norm();
 
-  const Scalar total_reward = pos_tracking_reward + lin_vel_tracking_reward + ang_vel_tracking_reward + thrust_tracking_reward + body_rate_tracking_reward + thrust_rate_cost + body_rate_cost;
+  const Scalar total_reward = pos_tracking_reward + lin_vel_tracking_reward +
+                              ang_vel_tracking_reward + thrust_tracking_reward +
+                              body_rate_tracking_reward + thrust_rate_cost +
+                              body_rate_cost;
 
   // NOTE: TOTAL REWARD ALWAYS AT THE END
-  reward << pos_tracking_reward, lin_vel_tracking_reward, ang_vel_tracking_reward, thrust_tracking_reward, body_rate_tracking_reward, thrust_rate_cost, body_rate_cost, total_reward;
+  reward << pos_tracking_reward, lin_vel_tracking_reward,
+    ang_vel_tracking_reward, thrust_tracking_reward, body_rate_tracking_reward,
+    thrust_rate_cost, body_rate_cost, total_reward;
   return true;
 }
 
@@ -305,35 +361,36 @@ void TrackingEnv::setTestMode(bool test_mode) { test_env_ = test_mode; }
 std::vector<Eigen::Vector3d> TrackingEnv::actorCuboidBody_() const {
   const double diag = 0.26, h = 0.08;
   const double side = diag / std::sqrt(2.0);
-  const double a = 0.5*side, hz = 0.5*h;
-  return {
-    {+a,+a,+hz},{+a,-a,+hz},{-a,-a,+hz},{-a,+a,+hz},
-    {+a,+a,-hz},{+a,-a,-hz},{-a,-a,-hz},{-a,+a,-hz}
-  };
+  const double a = 0.5 * side, hz = 0.5 * h;
+  return {{+a, +a, +hz}, {+a, -a, +hz}, {-a, -a, +hz}, {-a, +a, +hz},
+          {+a, +a, -hz}, {+a, -a, -hz}, {-a, -a, -hz}, {-a, +a, -hz}};
 }
 
 bool TrackingEnv::computeActorBBoxPixels_(Eigen::Vector4d& xyxy) {
   const auto cornersB = actorCuboidBody_();
   const int N = static_cast<int>(cornersB.size());
 
-  Eigen::MatrixXd P(N,3);
+  Eigen::MatrixXd P(N, 3);
   const auto R_WB = other_drone_quad_state_.R();
   const auto t_WB = other_drone_quad_state_.p;
-  for (int i=0;i<N;++i)
+  for (int i = 0; i < N; ++i)
     P.row(i) = (R_WB * cornersB[i] + t_WB).transpose();
 
   auto UVZ = camera_->projectPoints(P, /*is_homogeneous=*/false);
 
-  double xmin=1e12,ymin=1e12,xmax=-1e12,ymax=-1e12; int used=0;
-  for (int i=0;i<UVZ.rows();++i) {
-    const double u=UVZ(i,0), v=UVZ(i,1);
+  double xmin = 1e12, ymin = 1e12, xmax = -1e12, ymax = -1e12;
+  int used = 0;
+  for (int i = 0; i < UVZ.rows(); ++i) {
+    const double u = UVZ(i, 0), v = UVZ(i, 1);
     // TODO: Fix potential undef behavior warning
     if (!std::isfinite(u) || !std::isfinite(v)) continue;
-    xmin=std::min(xmin,u); ymin=std::min(ymin,v);
-    xmax=std::max(xmax,u); ymax=std::max(ymax,v);
+    xmin = std::min(xmin, u);
+    ymin = std::min(ymin, v);
+    xmax = std::max(xmax, u);
+    ymax = std::max(ymax, v);
     ++used;
   }
-  if (used==0) return false;
+  if (used == 0) return false;
 
   const double W = camera_->getWidth();
   const double H = camera_->getHeight();
@@ -344,8 +401,17 @@ bool TrackingEnv::computeActorBBoxPixels_(Eigen::Vector4d& xyxy) {
   ymax = std::clamp(ymax, 0.0, H - 1.0);
 
   if (xmax <= xmin || ymax <= ymin) return false;
-  xyxy = {xmin,ymin,xmax,ymax};
+  xyxy = {xmin, ymin, xmax, ymax};
   return true;
+}
+
+bool TrackingEnv::getActorState(Ref<Vector<>> obs) const {
+  if (other_drone_quad_state_.t >= 0.0 && (obs.rows() == QS::SIZE)) {
+    obs << other_drone_quad_state_.x;
+    return true;
+  }
+  logger_.error("Cannot get actor states");
+  return false;
 }
 
 }  // namespace flightlib

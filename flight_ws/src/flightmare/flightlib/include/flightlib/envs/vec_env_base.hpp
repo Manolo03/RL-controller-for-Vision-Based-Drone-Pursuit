@@ -54,6 +54,7 @@ class VecEnvBase {
   // public functions
   bool getQuadAct(Ref<MatrixRowMajor<>> quadact) const;
   bool getQuadState(Ref<MatrixRowMajor<>> quadstate) const;
+  bool getActorState(Ref<MatrixRowMajor<>> quadstate) const;
   void setQuadState(Ref<MatrixRowMajor<>> quadstate);
   inline int getObsDim(void) const { return obs_dim_; };
   inline int getActDim(void) const { return act_dim_; };
@@ -81,7 +82,7 @@ class VecEnvBase {
   int act_dim_;
   int rew_dim_;
   int num_threads_;
-  
+
   std::vector<std::string> reward_names_;
 
   std::random_device rd_;

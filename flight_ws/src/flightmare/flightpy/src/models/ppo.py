@@ -168,6 +168,8 @@ class PPO(OnPolicyAlgorithm):
                     f"Info: (n_steps={self.n_steps}"
                     f" and n_envs={self.env.num_envs})"
                 )
+
+        self.actor_drone_state_columns = [f"actor_{label}" for label in quad_state_columns]
         self.batch_size = batch_size
         self.n_epochs = n_epochs
         self.clip_range = clip_range
@@ -336,6 +338,7 @@ class PPO(OnPolicyAlgorithm):
         columns += (
             quad_state_columns
             + quad_cmd_columns
+            + self.actor_drone_state_columns
             + [
                 "env_id",
                 "flightmode",
@@ -361,6 +364,7 @@ class PPO(OnPolicyAlgorithm):
             detailed_rewards = self.eval_env.get_all_rewards()
 
             state = self.eval_env.get_quad_state()
+            actor_state = self.eval_env.get_actor_state()
             action = self.eval_env.get_quad_act()
 
             flight_mode = np.zeros(shape=(self.eval_env.num_envs, 1))
@@ -378,12 +382,21 @@ class PPO(OnPolicyAlgorithm):
                 r_B = R.from_quat([-quat[1], -quat[2], -quat[3], quat[0]]).as_matrix()
                 state[i, 28:31] = np.matmul(r_B, acc)[:, 0]
 
+                actor_quat = actor_state[i, 3:7]
+                if np.linalg.norm(actor_quat) < 1e-6:
+                    actor_quat = np.array([1.0, 0.0, 0.0, 0.0])
+
+                actor_acc = actor_state[i, 13:16].reshape((3, 1))
+                actor_r_B = R.from_quat([-actor_quat[1], -actor_quat[2], -actor_quat[3], actor_quat[0]]).as_matrix()
+                actor_state[i, 28:31] = np.matmul(actor_r_B, actor_acc)[:, 0]
+
             # stack all the data
             env_ids = np.arange(self.eval_env.num_envs)[:, None]
             data = np.hstack(
                 (
                     state,
                     action,
+                    actor_state,
                     env_ids,
                     done[:, None],
                     flight_mode,
@@ -391,7 +404,7 @@ class PPO(OnPolicyAlgorithm):
                 )
             ).squeeze()
             data_list.append(data)
-        
+
         df = pd.DataFrame(data=data_list, columns=columns)
         csv_path = save_path + "/traj_{0:05d}.csv".format(iteration)
         df.to_csv(csv_path)

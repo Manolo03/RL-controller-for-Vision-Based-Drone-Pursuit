@@ -8,6 +8,15 @@
 #include "flightlib/envs/env_base.hpp"
 #include "flightlib/envs/tracking_env/waypoint_random_trajectory.hpp"
 #include "flightlib/envs/tracking_env/lissajous_trajectory.hpp"
+#include "flightlib/envs/tracking_env/actor_drone_path.hpp"
+
+#include <Eigen/Dense>
+#include <vector>
+#include <random>
+#include <cstdint>
+#include <algorithm>
+#include <cmath>
+
 
 using namespace agi;
 
@@ -50,6 +59,8 @@ enum RacingState : int {
 class TrackingEnv : public EnvBase {
  private:
   bool loadRewardCoeff_(const Yaml &node_, const std::string &key, Scalar &dest);
+  protected:
+  std::unique_ptr<ActorDronePath> actor_path_;
 
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
@@ -91,6 +102,7 @@ class TrackingEnv : public EnvBase {
   void curriculumUpdate() override;
   void updateExtraInfo(void) override;
   void setTestMode(bool test_mode);
+  bool getActorState(Ref<Vector<>> act) const;
   // ----------------------------------------------
 
 
@@ -170,5 +182,7 @@ class TrackingEnv : public EnvBase {
 
   std::vector<std::string> reward_names_;
 };
+
+
 
 }  // namespace flightlib

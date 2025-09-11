@@ -19,4 +19,14 @@ void TrackingVecEnv::setTestMode(bool test_mode) {
   }
 }
 
+bool TrackingVecEnv::getActorState(
+  Ref<MatrixRowMajor<>> quad_state) const {
+  bool valid = true;
+#pragma omp parallel for schedule(dynamic) reduction(& : valid)
+  for (int i = 0; i < this->num_envs_; i++) {
+    valid &= this->envs_[i]->getActorState(quad_state.row(i));
+  }
+  return valid;
+}
+
 }  // namespace flightlib

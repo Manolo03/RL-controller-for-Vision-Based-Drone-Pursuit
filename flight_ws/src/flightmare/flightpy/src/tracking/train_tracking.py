@@ -91,7 +91,7 @@ def main():
         ),
         clip_range=cfg["ppo"]["clip_range"],
         use_sde=False,  # don't use (gSDE), doesn't work
-        eval_env=eval_env, 
+        eval_env=eval_env,
         env_cfg=cfg,
         verbose=1,
         device=torch.device("cuda" if torch.cuda.is_available() else "cpu"),

@@ -178,15 +178,15 @@ class TrackingPlotter:
         # COMMENT BELOW TO PLOT THE POSITION OF THE ACTOR DRONE
         # BUT FOR THIS YOU MUST ALSO INCLUDE IT IN THE OUTPUT
         # FOR EXAMPLE, THROUGH THE EXTRA INFO MECHANISM.
-        #  other_df = pd.DataFrame(columns=["idx", "px", "py", "pz", "drone", "size"])
-        #  other_df["idx"] = (self.data["idx"] // traj_length).astype(int)
-        #  other_df["px"] = self.data["other_pos_x"]
-        #  other_df["py"] = self.data["other_pos_y"]
-        #  other_df["pz"] = self.data["other_pos_z"]
-        #  other_df["drone"] = "other"
-        #  other_df["size"] = self.data["idx"] % traj_length + 1
-        #  df = pd.concat([ego_df, other_df])
-        df = ego_df
+        other_df = pd.DataFrame(columns=["idx", "px", "py", "pz", "drone", "size"])
+        other_df["idx"] = (self.data["idx"] // traj_length).astype(int)
+        other_df["px"] = self.data["actor_px"]
+        other_df["py"] = self.data["actor_py"]
+        other_df["pz"] = self.data["actor_pz"]
+        other_df["drone"] = "other"
+        other_df["size"] = self.data["idx"] % traj_length + 1
+        df = pd.concat([ego_df, other_df])
+        # df = ego_df
 
         range_x = [df["px"].min() - 0.2, df["px"].max() + 0.2]
         range_y = [df["py"].min() - 0.2, df["py"].max() + 0.2]
@@ -216,16 +216,16 @@ class TrackingPlotter:
                 name="Ego Drone",
             )
         )
-        #  fig.add_trace(
-            #  go.Scatter3d(
-                #  x=self.data["other_pos_x"],
-                #  y=self.data["other_pos_y"],
-                #  z=self.data["other_pos_z"],
-                #  mode="lines",
-                #  line=dict(color="red", width=1.0),
-                #  name="Other Drone",
-            #  )
-        #  )
+        fig.add_trace(
+            go.Scatter3d(
+                x=self.data["actor_px"],
+                y=self.data["actor_py"],
+                z=self.data["actor_pz"],
+                mode="lines",
+                line=dict(color="red", width=1.0),
+                name="Other Drone",
+            )
+        )
         fig.update_layout(
             scene=dict(
                 xaxis_title="X",
@@ -293,7 +293,7 @@ class TrackingPlotter:
                 row=i // 12 + 1,
                 col=(i // 6) % 2 + 1,
             )
-        
+
         fig.update_layout(
             xaxis_title="Time",
             yaxis_title="Value",
