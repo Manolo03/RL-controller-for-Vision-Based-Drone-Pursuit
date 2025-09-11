@@ -1,0 +1,17 @@
+<launch>
+  <arg name="quad_name" default="actor_7" />
+  <arg name="x" default="2.0" />
+  <arg name="y" default="1.0" />
+  <arg name="z" default="1.5" />
+  <arg name="yaw_deg" default="0.0" />
+
+  <group ns="$(arg quad_name)">
+    <node pkg="flightpilot" type="go_to_pose_sender.py" name="go_to_pose" output="screen">
+      <param name="quad_name" value="$(arg quad_name)" />
+      <param name="x" value="$(arg x)" />
+      <param name="y" value="$(arg y)" />
+      <param name="z" value="$(arg z)" />
+      <param name="yaw_deg" value="$(arg yaw_deg)" />
+    </node>
+  </group>
+</launch>
