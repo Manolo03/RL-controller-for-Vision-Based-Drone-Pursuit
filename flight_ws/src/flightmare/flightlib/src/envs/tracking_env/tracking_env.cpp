@@ -4,6 +4,20 @@
 namespace flightlib {
 namespace tre = trackingenv;
 
+static Scalar h_of(Scalar x, Scalar d_des=1.5) {
+  const Scalar ax = std::abs(x);
+  return (ax < d_des)
+        ? std::exp(-Scalar(3.0) * std::abs(ax - d_des))
+        : Scalar(0.0);
+}
+
+static Scalar p_of(Scalar x, Scalar d_des=1.5) {
+  const Scalar ax = std::abs(x);
+  return (ax >= d_des)
+        ? std::exp(-std::abs(ax - d_des))
+        : Scalar(0.0);
+}
+
 TrackingEnv::TrackingEnv()
   : TrackingEnv((fs::path(getenv("FLIGHTMARE_PATH")) /
                  fs::path("flightpy/configs/tracking/config_tracking.yaml"))
@@ -59,7 +73,8 @@ bool TrackingEnv::loadRewardComponents(const Yaml& node) {
   yamlCheck(valid, "rewards", "components");
 
   // Tracking Rewards
-  loadRewardCoeff_(node_, "pos_tracking_coeff", pos_tracking_coeff_);
+  loadRewardCoeff_(node_, "pos_tracking_coeff_xy", pos_tracking_coeff_xy_);
+  loadRewardCoeff_(node_, "pos_tracking_coeff_z", pos_tracking_coeff_z_);
   loadRewardCoeff_(node_, "lin_vel_tracking_coeff", lin_vel_tracking_coeff_);
   loadRewardCoeff_(node_, "ang_vel_tracking_coeff", ang_vel_tracking_coeff_);
 
@@ -234,10 +249,18 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
   const Vector<1> target_thrust(9.81);
   const Vector<3> target_body_rate = {0.0, 0.0, 0.0};
 
+
   // Tracking Rewards
   const Scalar d_des = 1.5; 
-  const Scalar d = (agi_quad_state_.p - other_drone_quad_state_.p).lpNorm<1>();
-  const Scalar pos_tracking_reward = pos_tracking_coeff_ * std::exp(-1.0 * std::abs(d - d_des));
+
+  const Eigen::Vector3d delta = agi_quad_state_.p - other_drone_quad_state_.p;
+
+  const Scalar d_xy = delta.head<2>().lpNorm<1>();  // L1 in XY
+  const Scalar d_z  = std::abs(delta.z()); // L1 in Z
+
+  const Scalar pos_tracking_reward_xy = pos_tracking_coeff_xy_ * 2/3 * (h_of(d_xy, d_des) + p_of(d_xy, d_des));
+  const Scalar pos_tracking_reward_z = pos_tracking_coeff_z_ * 1/3 * std::exp(-(d_z * d_z) / (2.0 * 0.3 * 0.3));
+
   const Scalar lin_vel_tracking_reward =
     lin_vel_tracking_coeff_ * (agi_quad_state_.v - target_lin_vel).norm();
   const Scalar ang_vel_tracking_reward =
@@ -250,10 +273,10 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
   const Scalar thrust_rate_cost = thrust_rate_coeff_ * (this->pi_act_.segment(thrust_act_idx_, thrust_act_ndim_) - this->prev_pi_act_.segment(thrust_act_idx_, thrust_act_ndim_)).norm();
   const Scalar body_rate_cost = body_rate_coeff_ * (this->pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_) - this->prev_pi_act_.segment(body_rate_act_idx_, body_rate_act_ndim_)).norm();
 
-  const Scalar total_reward = pos_tracking_reward + lin_vel_tracking_reward + ang_vel_tracking_reward + thrust_tracking_reward + body_rate_tracking_reward + thrust_rate_cost + body_rate_cost;
+  const Scalar total_reward = pos_tracking_reward_xy + pos_tracking_reward_z + lin_vel_tracking_reward + ang_vel_tracking_reward + thrust_tracking_reward + body_rate_tracking_reward + thrust_rate_cost + body_rate_cost;
 
   // NOTE: TOTAL REWARD ALWAYS AT THE END
-  reward << pos_tracking_reward, lin_vel_tracking_reward, ang_vel_tracking_reward, thrust_tracking_reward, body_rate_tracking_reward, thrust_rate_cost, body_rate_cost, total_reward;
+  reward << pos_tracking_reward_xy, pos_tracking_reward_z, lin_vel_tracking_reward, ang_vel_tracking_reward, thrust_tracking_reward, body_rate_tracking_reward, thrust_rate_cost, body_rate_cost, total_reward;
   return true;
 }
 

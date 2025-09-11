@@ -47,7 +47,7 @@ environment:
   max_t: 30.0
 
   # Thrust limits for the drone in Newton (per motor).
-  derated_thrust_max: 2.5 # set to 1.0, default=2.5
+  derated_thrust_max: 1.0 # TODO set to 1.0, default=2.5
 
   world_bounds: [-5.0, -5.0, 0.5, 15.0, 5.0, 3.0]
 
@@ -65,7 +65,8 @@ rewards:
     - "total_rew"
 
   coeffs:
-    pos_tracking_coeff: 2.0
+    pos_tracking_coeff_xy: 2.0
+    pos_tracking_coeff_z: 2.0 
     lin_vel_tracking_coeff: 0 #-0.02 # -1e-3
     ang_vel_tracking_coeff: 0 #-0.02 #-1e-3
     thrust_tracking_coeff:  -0.02 #-0.02 # -5e-3
