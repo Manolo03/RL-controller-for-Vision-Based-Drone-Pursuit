@@ -19,7 +19,6 @@ include_directories(${catkin_INCLUDE_DIRS})
 ## Installa i nodi Python (aggiungi qui eventuali altri script)
 catkin_install_python(PROGRAMS
   src/run_tracking_pilot.py
-  src/actor_random_trajectory.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
