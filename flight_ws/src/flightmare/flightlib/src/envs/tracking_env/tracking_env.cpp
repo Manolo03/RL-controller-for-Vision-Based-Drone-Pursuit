@@ -311,8 +311,19 @@ bool TrackingEnv::getObs(Ref<Vector<>> obs) {
   // Ego previous action (memory)
   obs.segment<TrackingEnv::act_dim_>(tre::kObsPrevAct) = prev_pi_act_;
 
-  // Actor Drone Position
-  obs.segment<tre::kNObsPos>(tre::kObsActorPos) = other_drone_quad_state_.p;
+  // Actor Drone Position [Removed in favor of bounding boxes]
+  // obs.segment<tre::kNObsPos>(tre::kObsActorPos) = other_drone_quad_state_.p;
+
+  // Actor Drone Estimated Bounding Box
+  const Scalar W = camera_->getWidth();
+  const Scalar H = camera_->getHeight();
+  Eigen::Vector4d bb_norm = last_bbox_px_;
+  bb_norm[0] /= W; bb_norm[2] /= W;
+  bb_norm[1] /= H; bb_norm[3] /= H;
+
+  obs.segment<tre::kNObsBBox>(tre::kObsBBox) = last_bbox_valid_
+      ? bb_norm
+      : Eigen::Vector4d::Zero();
 
   appendObsBufferToObs(obs);
   addToObsBuffer(obs);
@@ -335,7 +346,7 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
 
 
   // Tracking Rewards
-  const Scalar d_des = 1.5; 
+  const Scalar d_des = 1.5;
 
   const Eigen::Vector3d delta = agi_quad_state_.p - other_drone_quad_state_.p;
 
@@ -353,7 +364,7 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
   Scalar lin_vel_tracking_actor_camera;
   if(d_xy+d_z<= 2.0 ){
       lin_vel_tracking_actor_camera =
-      lin_vel_tracking_actor_camera_coeff_ * (agi_quad_state_.v - other_drone_quad_state_.v).norm();  
+      lin_vel_tracking_actor_camera_coeff_ * (agi_quad_state_.v - other_drone_quad_state_.v).norm();
   }else{
       lin_vel_tracking_actor_camera = 0;
   }
