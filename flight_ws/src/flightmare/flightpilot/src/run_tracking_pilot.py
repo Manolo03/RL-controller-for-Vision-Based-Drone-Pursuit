@@ -84,7 +84,7 @@ class TrackingPilotMLP:
         #     "/drone_detector/detections", BoundingBoxes, self.detection_callback, queue_size=1
         # )
         self.actor_state_sub_ = rospy.Subscriber(
-            "/actor_7/agiros_pilot/state", QuadState, self.actor_callback, queue_size=1
+            "/actor_7/agiros_pilot/state", QuadState, self.actor_callback, queue_size=1 # offboard instead of actor_7 with real drone
         )
 
         # Start Signal Subscriber
