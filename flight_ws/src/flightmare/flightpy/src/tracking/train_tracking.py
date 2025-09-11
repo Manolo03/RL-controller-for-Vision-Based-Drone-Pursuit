@@ -22,7 +22,7 @@ def arg_parse():
     parser.add_argument("--trial", type=int, default=None, help="trained weight path")
     parser.add_argument("--iter", type=int, default=None, help="trained weight path")
     parser.add_argument("--num_envs", type=int, default=100, help="number of evaluation envs.")
-    parser.add_argument("--thrust_max", type=float, default=2.5, help="max thrust force")
+    parser.add_argument("--thrust_max", type=float, default=2.5, help="max thrust force") # TODO set to 1.0 default=2.5
     parser.add_argument(
         "--basepath", type=str, default="flightpy/configs/tracking", help="path to config files"
     )

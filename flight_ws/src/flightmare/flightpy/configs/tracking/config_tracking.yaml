@@ -47,7 +47,7 @@ environment:
   max_t: 30.0
 
   # Thrust limits for the drone in Newton (per motor).
-  derated_thrust_max: 2.5
+  derated_thrust_max: 2.5 # set to 1.0, default=2.5
 
   world_bounds: [-5.0, -5.0, 0.5, 15.0, 5.0, 3.0]
 

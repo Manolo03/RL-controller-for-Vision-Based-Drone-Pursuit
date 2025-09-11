@@ -173,7 +173,7 @@ bool TrackingEnv::reset() {
 
   unsigned seed = 1e6 * env_id_ + (unsigned)time(nullptr);
   const Vector<tre::kNObsPos> ctr = agi_quad_state_.p;
-  random_reference_ = std::make_unique<LissajousTrajectory>(ctr, max_t_, vel_max_, seed);
+  random_reference_ = std::make_unique<LissajousTrajectory>(0.8 * world_bounds_, max_t_, vel_max_, seed);
   // random_reference_ = std::make_unique<WaypointRandomTrajectory>(
   //   0.8 * world_bounds_, max_t_, vel_max_, seed);
   other_drone_quad_state_ = random_reference_->getStartSetpoint().state;
@@ -235,7 +235,9 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
   const Vector<3> target_body_rate = {0.0, 0.0, 0.0};
 
   // Tracking Rewards
-  const Scalar pos_tracking_reward = pos_tracking_coeff_ * std::exp(-1.0 * (agi_quad_state_.p - other_drone_quad_state_.p).lpNorm<1>());
+  const Scalar d_des = 1.5; 
+  const Scalar d = (agi_quad_state_.p - other_drone_quad_state_.p).lpNorm<1>();
+  const Scalar pos_tracking_reward = pos_tracking_coeff_ * std::exp(-1.0 * std::abs(d - d_des));
   const Scalar lin_vel_tracking_reward =
     lin_vel_tracking_coeff_ * (agi_quad_state_.v - target_lin_vel).norm();
   const Scalar ang_vel_tracking_reward =
