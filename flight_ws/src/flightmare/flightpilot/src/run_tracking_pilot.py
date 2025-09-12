@@ -58,10 +58,9 @@ class TrackingPilotMLP:
         self.p_actor = np.zeros(3)  # x, y, z actor drone position
         self.cam_p = np.zeros(3)    # camera position in world
         self.R_CW = np.eye(3)   # world→camera rotation
-        self.R_BC = self.eulerZYX_to_R(
-            np.radians(self.camera_config["cam0"].get("rot_euler", [0,0,0]))
-        )   # body→camera from YAML
-
+        # r_BC is defined in degrees in the env_config (under rgb_camera)
+        r_BC_deg = self.env_config["rgb_camera"].get("r_BC", [0.0, -90.0, 0.0])
+        self.R_BC = self.eulerZYX_to_R(np.radians(r_BC_deg))  # body→camera
 
     def _init_quad(self):
         self.quad_mass = self.quad_config["mass"]
