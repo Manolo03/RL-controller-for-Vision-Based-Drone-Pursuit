@@ -2,7 +2,7 @@
 // https://github.com/microsoft/vscode-dev-containers/tree/v0.241.1/containers/python-3
 {
 	"name": "VBDF Workspace",
-	"image": "ros-one-x11:cpu",
+	"image": "ros-one-x11:cuda",
   "workspaceMount": "source=${localWorkspaceFolder},target=/home/ubuntu/workspace,type=bind",
   "workspaceFolder": "/home/ubuntu/workspace",
   "containerEnv": {
@@ -12,7 +12,8 @@
     "--network=host",
     "-v",
     "/tmp/.X11-unix:/tmp/.X11-unix",
-    "-p=5678:5678"
+    "-p=5678:5678",
+    "--gpus=all"
   ],
   "privileged": false,
 	// Use 'forwardPorts' to make a list of ports inside the container available locally.

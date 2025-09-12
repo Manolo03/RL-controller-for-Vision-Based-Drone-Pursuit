@@ -283,7 +283,7 @@ class TrackingPilotMLP:
         ])
         return R
 
-    def project_double_sphere(Pc, xi, alpha, fx, fy, cx, cy):
+    def project_double_sphere(self, Pc, xi, alpha, fx, fy, cx, cy):
         """Project 3D point in camera frame Pc=(X,Y,Z) → pixel coords using DS model."""
         X, Y, Z = Pc
         if not np.isfinite(X) or not np.isfinite(Y) or not np.isfinite(Z):
@@ -302,7 +302,7 @@ class TrackingPilotMLP:
             return None
         return np.array([u, v])
 
-    def actor_cuboid_body():
+    def actor_cuboid_body(self):
         """Corners of the actor drone cuboid in body frame."""
         diag, h = 0.26, 0.08
         side = diag / np.sqrt(2.0)
@@ -312,7 +312,7 @@ class TrackingPilotMLP:
             [+a, +a, -hz], [+a, -a, -hz], [-a, -a, -hz], [-a, +a, -hz]
         ])
 
-    def compute_actor_bbox(actor_p, actor_R, cam_p, R_CW, intrinsics, W, H):
+    def compute_actor_bbox(self, actor_p, actor_R, cam_p, R_CW, intrinsics, W, H):
         """
         Compute bounding box of actor drone.
         actor_p: (3,) actor position in world
@@ -324,7 +324,7 @@ class TrackingPilotMLP:
         Returns: (xmin,ymin,xmax,ymax) or None if invalid
         """
         xi, alpha, fx, fy, cx, cy = intrinsics
-        corners_B = actor_cuboid_body()
+        corners_B = self.actor_cuboid_body()
         # Transform into world
         corners_W = (actor_R @ corners_B.T).T + actor_p
         # Transform into camera
@@ -332,7 +332,7 @@ class TrackingPilotMLP:
 
         xs, ys = [], []
         for p in Pc:
-            uv = project_double_sphere(p, xi, alpha, fx, fy, cx, cy)
+            uv = self.project_double_sphere(p, xi, alpha, fx, fy, cx, cy)
             if uv is None or p[2] <= 0:  # reject behind camera
                 continue
             xs.append(uv[0]); ys.append(uv[1])
@@ -344,7 +344,7 @@ class TrackingPilotMLP:
             return None
         return np.array([xmin, ymin, xmax, ymax])
 
-    def normalize_bbox(bbox, W, H):
+    def normalize_bbox(self, bbox, W, H):
         """Normalize bbox to [0,1], format [xmin,ymin,xmax,ymax]."""
         if bbox is None:
             return np.zeros(4)
