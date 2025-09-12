@@ -226,3 +226,4 @@ flight_ws/.catkin_tools/
 
 # Rosbag files
 rosbags/
+plot/
