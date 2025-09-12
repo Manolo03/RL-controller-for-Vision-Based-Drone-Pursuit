@@ -233,11 +233,124 @@ inline Eigen::Matrix<double, 3, 2> shrinkCentered(Eigen::Matrix<double, 3, 2> W,
   return W;
 }
 
+void TrackingEnv::placeCameraDrone(const Matrix<3, 2>& bounds, unsigned seed) {
+  // Place camera drone according to the other drone so that it's always visible in the first frame
+  const Eigen::Vector3d p_actor0 = other_drone_quad_state_.p;
+
+  std::mt19937 rng(seed ? seed : std::random_device{}());
+  // --- 3) Choose camera position on ~1.5 m sphere around actor, but shrink
+  //         the radius along the chosen direction to stay within bounds.
+  std::uniform_real_distribution<Scalar> Uaz(-M_PI, M_PI);
+  std::uniform_real_distribution<Scalar> Uel(-10.0 * M_PI/180.0, 10.0 * M_PI/180.0); // ±10°
+  std::normal_distribution<Scalar>       Uzj(0.0, 0.15); // small z jitter
+
+  const Scalar R_nominal = 1.5;     // desired distance
+  const Scalar az = Uaz(rng);
+  const Scalar el = Uel(rng);
+
+  // Unit vector FROM actor TO camera (spherical coordinates)
+  Eigen::Vector3d u_ac(
+    std::cos(el) * std::cos(az),
+    std::cos(el) * std::sin(az),
+    std::sin(el)
+  );
+
+  // Compute maximum allowable radius along u_ac to keep camera in [minb+margin, maxb-margin]
+  auto maxRadiusAlong = [&](const Eigen::Vector3d& p0,
+                            const Eigen::Vector3d& dir,
+                            const Eigen::Vector3d& lo,
+                            const Eigen::Vector3d& hi) -> Scalar {
+    // For each axis i, solve p0[i] + r * dir[i] ∈ [lo[i], hi[i]]
+    // => r ∈ [(lo[i]-p0[i])/dir[i], (hi[i]-p0[i])/dir[i]] if dir[i] != 0
+    // Take intersection over axes and keep r >= 0; return the smallest upper bound.
+    Scalar r_max = std::numeric_limits<Scalar>::infinity();
+    for (int i = 0; i < 3; ++i) {
+      const Scalar di = dir[i];
+      if (std::abs(di) < 1e-12) {
+        // No movement along axis i; must already be inside the interval
+        if (p0[i] < lo[i] || p0[i] > hi[i]) {
+          return Scalar(0.0); // degenerate; shouldn't happen with valid p_actor0
+        }
+        continue;
+      }
+      const Scalar r1 = (lo[i] - p0[i]) / di;
+      const Scalar r2 = (hi[i] - p0[i]) / di;
+      const Scalar r_hi = std::max(r1, r2);
+      // We need r in [r_lo, r_hi] AND r >= 0, so the admissible max is:
+      if (r_hi < 0.0) return Scalar(0.0);         // whole interval behind us
+      const Scalar local_max = std::max<Scalar>(0.0, r_hi);
+      r_max = std::min(r_max, local_max);
+    }
+    if (!std::isfinite(r_max)) r_max = Scalar(0.0);
+    return std::max<Scalar>(0.0, r_max);
+  };
+
+  // Shrinkable bounds use the inner box [minb+margin, maxb-margin]
+  Eigen::Vector3d minb = bounds.col(0);
+  Eigen::Vector3d maxb = bounds.col(1);
+  Eigen::Vector3d span = maxb - minb;
+  Eigen::Vector3d margin = 0.1 * span;  // 10% margin
+  const Eigen::Vector3d lo = minb + margin;
+  const Eigen::Vector3d hi = maxb - margin;
+
+  // Available radius along this direction
+  Scalar r_max_dir = maxRadiusAlong(p_actor0, u_ac, lo, hi);
+
+  // Use the minimum of desired radius and directional limit (and keep a safety factor)
+  const Scalar safety = 0.98; // small safety to avoid borderline cases
+  Scalar R_used = std::min(R_nominal, safety * r_max_dir);
+
+  // Final camera position
+  Eigen::Vector3d cam_p_suggested_ = p_actor0 + R_used * u_ac;
+
+  // Optional small z-level jitter (then clamp once more into [lo, hi])
+  cam_p_suggested_.z() += Uzj(rng);
+  for (int i = 0; i < 3; ++i) {
+    cam_p_suggested_[i] = std::clamp(cam_p_suggested_[i], lo[i], hi[i]);
+  }
+
+  // --- 4) Camera orientation so that camera optical axis points toward actor ---
+
+  // Desired world look direction
+  Eigen::Vector3d f = (p_actor0 - cam_p_suggested_);
+  if (f.norm() < 1e-9) f = Eigen::Vector3d(0,0,1);
+  f.normalize();
+
+  // World up hint (avoid collinearity with f)
+  Eigen::Vector3d up_w(0,0,1);
+  if (std::abs(f.dot(up_w)) > 0.99) {
+    up_w = Eigen::Vector3d(0,1,0);
+  }
+
+  // Build an orthonormal world camera frame
+  Eigen::Vector3d x_w = up_w.cross(f).normalized(); // right
+  Eigen::Vector3d y_w = f.cross(x_w).normalized();  // up
+  Eigen::Matrix3d R_WC;
+  R_WC.col(0) = x_w;
+  R_WC.col(1) = y_w;
+  R_WC.col(2) = f;   // z-axis (optical axis) looks at actor
+
+  // Convert to body orientation using extrinsics
+  // R_BC is "camera->body", so R_CB = R_BC.transpose()
+  Eigen::Matrix3d R_CB = camera_->getRotationBC().transpose();
+  Eigen::Matrix3d cam_R_WB_suggested_ = R_WC * R_CB;
+
+  // --- 5) Optional small roll perturbation about optical axis ---
+  // Axis of roll = optical axis in body frame
+  std::mt19937 rng2(seed ? seed+1337 : std::random_device{}());
+  const double roll_pert = std::uniform_real_distribution<double>(
+      -15.0*M_PI/180.0, 15.0*M_PI/180.0)(rng2);
+  Eigen::AngleAxisd rollAA(roll_pert, Eigen::Vector3d::UnitZ());
+  cam_R_WB_suggested_ = cam_R_WB_suggested_ * rollAA.toRotationMatrix();
+
+  agi_quad_state_.p = cam_p_suggested_;
+  agi_quad_state_.q(Eigen::Quaterniond(cam_R_WB_suggested_));
+}
 
 bool TrackingEnv::reset() {
   ScopedTicToc scoped_tic{reset_timer};
 
-
+  agi_quad_state_.setZero();
   if (!test_env_) {
     // perturb starting point but "gently" except position
     applyRandomState(1.0, 0.25, 0.2, 0.2);
@@ -245,19 +358,19 @@ bool TrackingEnv::reset() {
 
   unsigned seed = 1e6 * env_id_ + (unsigned)time(nullptr);
   // Create trajectory that internally picks actor start + suggested camera pose
-  auto traj = std::make_unique<LissajousTrajectory>(
-      0.8 * world_bounds_, max_t_, vel_max_, seed,
-      agi_quad_state_.p, agi_quad_state_.R(), camera_->getRotation().transpose(), camera_->getRotationBC());
-  // 1. Actor initial state comes from trajectory
-  other_drone_quad_state_ = traj->getStartSetpoint().state;
-  // 2. Ego (camera drone) suggested placement/orientation
-  agi_quad_state_.p = traj->getSuggestedCameraPosition();
-  agi_quad_state_.q(Eigen::Quaterniond(traj->getSuggestedCameraOrientation()));
+  auto margin_world_bounds = 0.8 * world_bounds_;
+
   // Apply trajectory to member
   // random_reference_ = std::make_unique<LissajousTrajectory>(0.8 * world_bounds_, max_t_, vel_max_, seed);
-  // random_reference_ = std::make_unique<WaypointRandomTrajectory>(
-  //   0.8 * world_bounds_, max_t_, vel_max_, seed);
+  random_reference_ = std::make_unique<WaypointRandomTrajectory>(
+    0.8 * world_bounds_, max_t_, vel_max_, seed);
   // other_drone_quad_state_ = random_reference_->getStartSetpoint().state;
+  // random_reference_ = std::make_unique<LissajousTrajectory>(
+  //     margin_world_bounds, max_t_, vel_max_, seed);
+  // 1. Actor initial state comes from trajectory
+  other_drone_quad_state_ = random_reference_->getStartSetpoint().state;
+  // 2. Ego (camera drone) suggested placement/orientation
+  placeCameraDrone(margin_world_bounds, seed);
 
   // Create trajectory that internally picks actor start + suggested camera pose
   last_bbox_valid_ = false;
@@ -266,9 +379,6 @@ bool TrackingEnv::reset() {
                       Eigen::Vector3d::Zero());
 
   last_bbox_valid_ = computeActorBBoxPixels_(last_bbox_px_);  // helper below
-
-  // Apply trajectory to member
-  random_reference_ = std::move(traj);
 
   // NOTE : added this part (to check)
   prev_bb_center_px_.setZero();
@@ -290,7 +400,8 @@ bool TrackingEnv::reset() {
   current_episode_id_ += 1;
   step_counter_ = 0;
 
-  // if (step_counter_ <= 2 && env_id_ <= 10 && current_episode_id_ <= 2) 
+  // Used for camera drone initialization and projection validation
+  // if (step_counter_ <= 2 && env_id_ <= 10 && current_episode_id_ <= 2)
   //   logStepCSV("/home/ubuntu/workspace/flight_ws/src/flightmare/flightpy/logs", current_episode_id_, true);
 
   flight_mode_ = tre::kFlying;

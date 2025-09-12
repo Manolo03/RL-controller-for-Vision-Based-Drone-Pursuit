@@ -111,6 +111,8 @@ class TrackingEnv : public EnvBase {
   void setTestMode(bool test_mode);
   bool getActorState(Ref<Vector<>> act) const;
   void logStepCSV(const std::string &log_dir, const int episode_id,const bool append);
+
+  void placeCameraDrone(const Matrix<3, 2>& bounds, unsigned seed);
   // ----------------------------------------------
 
 
@@ -182,7 +184,7 @@ class TrackingEnv : public EnvBase {
 
   // Bounding Box Velocity Reward
   Eigen::Vector2d prev_bb_center_px_ = Eigen::Vector2d::Zero();
-  Scalar prev_t_ = 0.0; 
+  Scalar prev_t_ = 0.0;
 
   int current_episode_id_ = 0;
 
