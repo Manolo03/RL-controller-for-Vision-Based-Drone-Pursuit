@@ -199,8 +199,8 @@ class TrackingPlotter:
         times = np.arange(len(centers))
 
         trace = go.Scatter(
-            x=centers[:, 0],
-            y=centers[:, 1],
+            x=centers[0, :],
+            y=centers[1, :],
             mode="lines+markers",
             marker=dict(
                 color=times,            # use index/time for color
