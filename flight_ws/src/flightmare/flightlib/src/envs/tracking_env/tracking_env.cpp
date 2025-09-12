@@ -236,17 +236,6 @@ inline Eigen::Matrix<double, 3, 2> shrinkCentered(Eigen::Matrix<double, 3, 2> W,
 bool TrackingEnv::reset() {
   ScopedTicToc scoped_tic{reset_timer};
 
-  // Place quad in the middle of the arena
-  agi_quad_state_.setZero();
-  agi_quad_state_.p =
-    world_bounds_.col(0) + 0.5 * (world_bounds_.col(1) - world_bounds_.col(0));
-
-  if (!test_env_) {
-    // perturb starting point but "gently" except position
-    applyRandomState(1.0, 0.25, 0.2, 0.2);
-  }
-
-  unsigned seed = 1e6 * env_id_ + (unsigned)time(nullptr);
 
   // random_reference_ = std::make_unique<ActorDronePath>(shrinkCentered(world_bounds_, 0.8), max_t_, vel_max_, seed); // Init in front of the camera drone
   // Apply trajectory to member
@@ -257,18 +246,46 @@ bool TrackingEnv::reset() {
 
 
   // Create trajectory that internally picks actor start + suggested camera pose
-  auto traj = std::make_unique<LissajousTrajectory>(
-      0.8 * world_bounds_, max_t_, vel_max_, seed,
-      agi_quad_state_.p, agi_quad_state_.R(), camera_->getRotation().transpose());
-  // 1. Actor initial state comes from trajectory
-  other_drone_quad_state_ = traj->getStartSetpoint().state;
-  // 2. Ego (camera drone) suggested placement/orientation
-  agi_quad_state_.p = traj->getSuggestedCameraPosition();
-  agi_quad_state_.R() = traj->getSuggestedCameraOrientation();
+  std::unique_ptr<LissajousTrajectory> traj;
+  do {
+    // Place quad in the middle of the arena
+    agi_quad_state_.setZero();
+    agi_quad_state_.p =
+      world_bounds_.col(0) + 0.5 * (world_bounds_.col(1) - world_bounds_.col(0));
+
+    if (!test_env_) {
+      // perturb starting point but "gently" except position
+      applyRandomState(1.0, 0.25, 0.2, 0.2);
+    }
+
+    unsigned seed = 1e6 * env_id_ + (unsigned)time(nullptr);
+    traj = std::make_unique<LissajousTrajectory>(
+        0.8 * world_bounds_, max_t_, vel_max_, seed,
+        agi_quad_state_.p, agi_quad_state_.R(), camera_->getRotation().transpose());
+
+    // 1. Actor initial state comes from trajectory
+    other_drone_quad_state_ = traj->getStartSetpoint().state;
+
+    // 2. Ego (camera drone) suggested placement/orientation
+    agi_quad_state_.p = traj->getSuggestedCameraPosition();
+    agi_quad_state_.R() = traj->getSuggestedCameraOrientation();
+
+
+    last_bbox_valid_ = false;
+    // 3. Find the bounding box from the camera drone perspective
+    camera_->updatePose(agi_quad_state_.R(), agi_quad_state_.p,
+                        Eigen::Vector3d::Zero());
+
+    last_bbox_valid_ = computeActorBBoxPixels_(last_bbox_px_);  // helper below
+
+  } while (!last_bbox_valid_); // Loop until a valid bounding box is found (TEMP workaround for weird issues)
+
   // Apply trajectory to member
   random_reference_ = std::move(traj);
 
-  last_bbox_valid_ = false;
+  // NOTE : added this part (to check)
+  prev_bb_center_px_.setZero();
+  prev_t_ = 0.0;
 
   obs_buffer_.clear();
   for (size_t i = 0; i < tre::kObsBufferLength; ++i) {
@@ -285,21 +302,6 @@ bool TrackingEnv::reset() {
   prev_pi_act_.setZero();
   current_episode_id_ += 1;
   step_counter_ = 0;
-
-  camera_->updatePose(agi_quad_state_.R(), agi_quad_state_.p,
-                      Eigen::Vector3d::Zero());
-
-  // Eigen::Vector3d cam_forward = camera_->getRotation().transpose() * Eigen::Vector3d(0,0,1);
-  // cam_forward.normalize();
-
-  // other_drone_quad_state_.p = agi_quad_state_.p + 2.0 * cam_forward;
-  // other_drone_quad_state_.q(Eigen::Quaterniond::Identity());
-  last_bbox_valid_ = computeActorBBoxPixels_(last_bbox_px_);  // helper below
-
-  // NOTE : added this part (to check)
-  prev_bb_center_px_.setZero();
-  prev_t_ = 0.0;
-  // -------------------------------
 
   flight_mode_ = tre::kFlying;
   return true;
@@ -372,8 +374,6 @@ bool TrackingEnv::getObs(Ref<Vector<>> obs) {
 
   // Convert to top left, width, and height
   const Eigen::Vector4d bb_xywh = {bb_norm[0], bb_norm[1], (bb_norm[2] - bb_norm[0]), (bb_norm[3] - bb_norm[1])};
-  std::cout << bb_norm.transpose() << std:: endl;
-  std::cout << bb_xywh.transpose() << std:: endl;
 
   obs.segment<tre::kNObsBBox>(tre::kObsBBox) = last_bbox_valid_
       ? bb_xywh
