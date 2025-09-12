@@ -1,9 +1,11 @@
 #include "flightlib/envs/tracking_env/tracking_env.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <ctime>
 #include <fstream>
 #include <iomanip>
+#include <memory>
 
 #include "flightlib/envs/tracking_env/actor_drone_path.hpp"
 
@@ -170,6 +172,9 @@ bool TrackingEnv::step(const Ref<const Vector<>> act, Ref<Vector<>> obs,
   prev_agi_quad_state_ = agi_quad_state_;
   prev_agi_cmd_ = agi_cmd_;
 
+  // if (step_counter_ <= 2 && env_id_ <= 10 && current_episode_id_ <= 2)
+  //   logStepCSV("/home/ubuntu/workspace/flight_ws/src/flightmare/flightpy/logs", current_episode_id_, true);
+
   ++step_counter_;
   return true;
 }
@@ -241,15 +246,27 @@ bool TrackingEnv::reset() {
   }
 
   unsigned seed = 1e6 * env_id_ + (unsigned)time(nullptr);
-  const Vector<tre::kNObsPos> ctr = agi_quad_state_.p;
-  random_reference_ = std::make_shared<ActorDronePath>(shrinkCentered(world_bounds_, 0.8), max_t_, vel_max_, seed); // Init in front of the camera drone
-  // random_reference_ = std::make_unique<LissajousTrajectory>(
-  //   0.8 * world_bounds_, max_t_, vel_max_, seed,
-  //   agi_quad_state_.p, agi_quad_state_.R()); // Init in front of the camera drone
-  // random_reference_ = std::make_unique<LissajousTrajectory>(0.8 * world_bounds_, max_t_, vel_max_, seed); 
+
+  // random_reference_ = std::make_unique<ActorDronePath>(shrinkCentered(world_bounds_, 0.8), max_t_, vel_max_, seed); // Init in front of the camera drone
+  // Apply trajectory to member
+  // random_reference_ = std::make_unique<LissajousTrajectory>(0.8 * world_bounds_, max_t_, vel_max_, seed);
   // random_reference_ = std::make_unique<WaypointRandomTrajectory>(
   //   0.8 * world_bounds_, max_t_, vel_max_, seed);
-  other_drone_quad_state_ = random_reference_->getStartSetpoint().state;
+  // other_drone_quad_state_ = random_reference_->getStartSetpoint().state;
+
+
+  // Create trajectory that internally picks actor start + suggested camera pose
+  auto traj = std::make_unique<LissajousTrajectory>(
+      0.8 * world_bounds_, max_t_, vel_max_, seed,
+      agi_quad_state_.p, agi_quad_state_.R(), camera_->getRotation().transpose());
+  // 1. Actor initial state comes from trajectory
+  other_drone_quad_state_ = traj->getStartSetpoint().state;
+  // 2. Ego (camera drone) suggested placement/orientation
+  agi_quad_state_.p = traj->getSuggestedCameraPosition();
+  agi_quad_state_.R() = traj->getSuggestedCameraOrientation();
+  // Apply trajectory to member
+  random_reference_ = std::move(traj);
+
   last_bbox_valid_ = false;
 
   obs_buffer_.clear();
@@ -265,6 +282,22 @@ bool TrackingEnv::reset() {
 
   // Reset the last action
   prev_pi_act_.setZero();
+  current_episode_id_ += 1;
+  step_counter_ = 0;
+
+  camera_->updatePose(agi_quad_state_.R(), agi_quad_state_.p,
+                      Eigen::Vector3d::Zero());
+
+  // Eigen::Vector3d cam_forward = camera_->getRotation().transpose() * Eigen::Vector3d(0,0,1);
+  // cam_forward.normalize();
+
+  // other_drone_quad_state_.p = agi_quad_state_.p + 2.0 * cam_forward;
+  // other_drone_quad_state_.q(Eigen::Quaterniond::Identity());
+
+  last_bbox_valid_ = computeActorBBoxPixels_(last_bbox_px_);  // helper below
+
+  if (step_counter_ <= 2 && env_id_ <= 10 && current_episode_id_ <= 2)
+    logStepCSV("/home/ubuntu/workspace/flight_ws/src/flightmare/flightpy/logs", current_episode_id_, true);
 
   // NOTE : added this part (to check)
   prev_bb_center_px_.setZero();
@@ -384,7 +417,7 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
 
   // Bounding Box Position Reward
 
-  Scalar bbox_center_offset_reward = 0; 
+  Scalar bbox_center_offset_reward = 0;
   if (last_bbox_valid_) {
     Eigen::Vector2d center_bb = { // normalized
     0.5 * (last_bbox_px_[0] + last_bbox_px_[2]) / camera_->getWidth(),
@@ -528,16 +561,21 @@ bool TrackingEnv::computeActorBBoxPixels_(Eigen::Vector4d& xyxy) {
   double xmin = 1e12, ymin = 1e12, xmax = -1e12, ymax = -1e12;
   int used = 0;
   for (int i = 0; i < UVZ.rows(); ++i) {
-    const double u = UVZ(i, 0), v = UVZ(i, 1);
-    // TODO: Fix potential undef behavior warning
-    if (!std::isfinite(u) || !std::isfinite(v)) continue;
+    const double u  = UVZ(i, 0);
+    const double v  = UVZ(i, 1);
+    const double zc = UVZ(i, 2);   // depth in camera frame
+
+    // Reject if invalid or behind camera
+    if (!std::isfinite(u) || !std::isfinite(v) || !std::isfinite(zc) || zc <= 0.0)
+      continue;
+
     xmin = std::min(xmin, u);
     ymin = std::min(ymin, v);
     xmax = std::max(xmax, u);
     ymax = std::max(ymax, v);
     ++used;
   }
-  if (used == 0) return false;
+  if (used == 0) return false;  // no valid projected corners
 
   const double W = camera_->getWidth();
   const double H = camera_->getHeight();
@@ -559,6 +597,58 @@ bool TrackingEnv::getActorState(Ref<Vector<>> obs) const {
   }
   logger_.error("Cannot get actor states");
   return false;
+}
+
+void TrackingEnv::logStepCSV(const std::string& basepath, int episode_id, bool append) {
+  // one CSV per env_id
+  std::string filename = basepath + "/env" + std::to_string(env_id_) +
+                         "_ep" + std::to_string(episode_id) + ".csv";
+
+  static thread_local std::unordered_map<std::string,bool> header_written;
+
+  std::ofstream f;
+  if (append)
+    f.open(filename, std::ios::app);
+  else
+    f.open(filename);
+
+  if (!f.is_open()) {
+    logger_.error("Could not open file: %s", filename.c_str());
+    return;
+  }
+
+  if (!header_written[filename]) {
+    f << "env_id,episode,step,t,"
+      << "cam_x,cam_y,cam_z,cam_qx,cam_qy,cam_qz,cam_qw,"
+      << "look_x,look_y,look_z,"
+      << "actor_x,actor_y,actor_z,actor_qx,actor_qy,actor_qz,actor_qw,"
+      << "bb_xmin,bb_ymin,bb_xmax,bb_ymax\n";
+    header_written[filename] = true;
+  }
+
+  // values
+  Eigen::Vector3d cam_p = agi_quad_state_.p;
+  Eigen::Quaterniond cam_q = agi_quad_state_.q();
+
+  // true optical axis in WORLD: R_WC * (0,0,1)
+  Eigen::Vector3d look_dir = camera_->getRotation().transpose() * Eigen::Vector3d(0,0,1);
+  look_dir.normalize();
+
+  Eigen::Vector3d act_p = other_drone_quad_state_.p;
+  Eigen::Quaterniond act_q = other_drone_quad_state_.q();
+
+  Eigen::Vector4d bb = last_bbox_valid_ ? last_bbox_px_ : Eigen::Vector4d::Zero();
+
+  f << env_id_ << ","
+    << episode_id << ","
+    << step_counter_ << ","
+    << agi_cmd_.t << ",";
+  f << cam_p.x() << "," << cam_p.y() << "," << cam_p.z() << ",";
+  f << cam_q.x() << "," << cam_q.y() << "," << cam_q.z() << "," << cam_q.w() << ",";
+  f << look_dir.x() << "," << look_dir.y() << "," << look_dir.z() << ",";
+  f << act_p.x() << "," << act_p.y() << "," << act_p.z() << ",";
+  f << act_q.x() << "," << act_q.y() << "," << act_q.z() << "," << act_q.w() << ",";
+  f << bb.x() << "," << bb.y() << "," << bb.z() << "," << bb.w() << "\n";
 }
 
 }  // namespace flightlib

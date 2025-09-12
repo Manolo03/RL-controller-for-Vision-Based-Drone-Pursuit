@@ -110,6 +110,7 @@ class TrackingEnv : public EnvBase {
   void updateExtraInfo(void) override;
   void setTestMode(bool test_mode);
   bool getActorState(Ref<Vector<>> act) const;
+  void logStepCSV(const std::string &log_dir, const int episode_id,const bool append);
   // ----------------------------------------------
 
 
@@ -179,10 +180,11 @@ class TrackingEnv : public EnvBase {
   bool addToObsBuffer(const Eigen::VectorXd &curr_obs);
   bool appendObsBufferToObs(Ref<Vector<>> obs);
 
-
   // Bounding Box Velocity Reward
   Eigen::Vector2d prev_bb_center_px_ = Eigen::Vector2d::Zero();
   Scalar prev_t_ = 0.0; 
+
+  int current_episode_id_ = 0;
 
   // bounding box
   Eigen::Vector4d last_bbox_px_;
