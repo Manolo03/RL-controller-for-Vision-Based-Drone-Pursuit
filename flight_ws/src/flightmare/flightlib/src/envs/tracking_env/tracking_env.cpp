@@ -293,11 +293,7 @@ bool TrackingEnv::reset() {
 
   // other_drone_quad_state_.p = agi_quad_state_.p + 2.0 * cam_forward;
   // other_drone_quad_state_.q(Eigen::Quaterniond::Identity());
-
   last_bbox_valid_ = computeActorBBoxPixels_(last_bbox_px_);  // helper below
-
-  if (step_counter_ <= 2 && env_id_ <= 10 && current_episode_id_ <= 2)
-    logStepCSV("/home/ubuntu/workspace/flight_ws/src/flightmare/flightpy/logs", current_episode_id_, true);
 
   // NOTE : added this part (to check)
   prev_bb_center_px_.setZero();
