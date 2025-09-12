@@ -237,7 +237,21 @@ bool TrackingEnv::reset() {
   ScopedTicToc scoped_tic{reset_timer};
 
 
-  // random_reference_ = std::make_unique<ActorDronePath>(shrinkCentered(world_bounds_, 0.8), max_t_, vel_max_, seed); // Init in front of the camera drone
+  if (!test_env_) {
+    // perturb starting point but "gently" except position
+    applyRandomState(1.0, 0.25, 0.2, 0.2);
+  }
+
+  unsigned seed = 1e6 * env_id_ + (unsigned)time(nullptr);
+  // Create trajectory that internally picks actor start + suggested camera pose
+  auto traj = std::make_unique<LissajousTrajectory>(
+      0.8 * world_bounds_, max_t_, vel_max_, seed,
+      agi_quad_state_.p, agi_quad_state_.R(), camera_->getRotation().transpose(), camera_->getRotationBC());
+  // 1. Actor initial state comes from trajectory
+  other_drone_quad_state_ = traj->getStartSetpoint().state;
+  // 2. Ego (camera drone) suggested placement/orientation
+  agi_quad_state_.p = traj->getSuggestedCameraPosition();
+  agi_quad_state_.q(Eigen::Quaterniond(traj->getSuggestedCameraOrientation()));
   // Apply trajectory to member
   // random_reference_ = std::make_unique<LissajousTrajectory>(0.8 * world_bounds_, max_t_, vel_max_, seed);
   // random_reference_ = std::make_unique<WaypointRandomTrajectory>(

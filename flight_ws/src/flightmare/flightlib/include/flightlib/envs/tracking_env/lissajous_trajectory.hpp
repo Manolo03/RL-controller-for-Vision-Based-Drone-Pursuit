@@ -19,7 +19,8 @@ class LissajousTrajectory : public RandomTrajectory {
     unsigned seed,
     const Eigen::Vector3d& ego_init_p,
     const Eigen::Matrix3d& ego_init_R,
-    const Eigen::Matrix3d& rotation_WC);
+    const Eigen::Matrix3d& rotation_WC,
+    const Eigen::Matrix3d& rotation_BC);
 
   Setpoint getSetpoint(const QuadState& state, const Scalar t) override;
   Setpoint getStartSetpoint() override;

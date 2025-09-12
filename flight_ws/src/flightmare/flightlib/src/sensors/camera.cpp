@@ -110,7 +110,7 @@ bool Camera::loadParams(const agi::Yaml& cfg_node) {
 
 Matrix<3, 3> Camera::getRotation() const { return R_CW_; }
 Vector<3> Camera::getTranslation() const { return translation_; }
-Vector<3> Camera::getRotationBC() const { return rotation_BC_; }
+Matrix<3, 3> Camera::getRotationBC() const { return eulerZYXdeg_to_R(rotation_BC_); }
 
 void Camera::updatePose(const Ref<const Matrix<3, 3>> rotation,
                         const Ref<const Vector<3>> translation,

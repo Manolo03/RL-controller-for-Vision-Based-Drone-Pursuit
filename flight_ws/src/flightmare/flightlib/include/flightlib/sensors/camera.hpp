@@ -25,7 +25,7 @@ class Camera {
   Scalar getHeight() const { return height_; };
   Matrix<3, 3> getRotation() const;
   Vector<3> getTranslation() const;
-  Vector<3> getRotationBC() const;
+  Matrix<3, 3> getRotationBC() const;
 
   // update curren frame based on the pose
   void updatePose(const Ref<const Matrix<3, 3>> rotation,

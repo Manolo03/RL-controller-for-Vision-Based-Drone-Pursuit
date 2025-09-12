@@ -54,7 +54,8 @@ LissajousTrajectory::LissajousTrajectory(const Matrix<3,2>& bounds,
   unsigned seed,
   const Eigen::Vector3d& ego_init_p,
   const Eigen::Matrix3d& ego_init_R,
-  const Eigen::Matrix3d& rotation_WC)
+  const Eigen::Matrix3d& rotation_WC,
+  const Eigen::Matrix3d& rotation_BC)
 : RandomTrajectory(bounds, duration, avg_speed, seed)
 {
   // Build the trajectory first (random center like above), compute actor start
@@ -161,42 +162,39 @@ LissajousTrajectory::LissajousTrajectory(const Matrix<3,2>& bounds,
     cam_p_suggested_[i] = std::clamp(cam_p_suggested_[i], lo[i], hi[i]);
   }
 
-    // --- 4) Camera orientation so BODY +Z (optical axis) points toward actor ---
+  // --- 4) Camera orientation so that camera optical axis points toward actor ---
+
+  // Desired world look direction
   Eigen::Vector3d f = (p_actor0 - cam_p_suggested_);
-  if (f.norm() < 1e-9) f = Eigen::Vector3d(0,0,1);  // degenerate fallback
+  if (f.norm() < 1e-9) f = Eigen::Vector3d(0,0,1);
   f.normalize();
 
-  // Choose an up hint near world +Z to avoid roll ambiguities
-  std::normal_distribution<Scalar> Unoise(0.0, 0.05);
-  Eigen::Vector3d up_hint(0.0 + Unoise(rng), 0.0 + Unoise(rng), 1.0);
-  up_hint.normalize();
-  if (std::abs(f.dot(up_hint)) > 0.99) {
-    up_hint = Eigen::Vector3d(0,1,0);  // avoid collinearity
+  // World up hint (avoid collinearity with f)
+  Eigen::Vector3d up_w(0,0,1);
+  if (std::abs(f.dot(up_w)) > 0.99) {
+    up_w = Eigen::Vector3d(0,1,0);
   }
 
-  // Build orthonormal basis: Z=f, X=right, Y=up2
-  Eigen::Vector3d right = up_hint.cross(f);
-  if (right.norm() < 1e-9) {
-    right = Eigen::Vector3d(1,0,0).cross(f);
-  }
-  right.normalize();
-  Eigen::Vector3d up2 = f.cross(right);
+  // Build an orthonormal world camera frame
+  Eigen::Vector3d x_w = up_w.cross(f).normalized(); // right
+  Eigen::Vector3d y_w = f.cross(x_w).normalized();  // up
+  Eigen::Matrix3d R_WC;
+  R_WC.col(0) = x_w;
+  R_WC.col(1) = y_w;
+  R_WC.col(2) = f;   // z-axis (optical axis) looks at actor
 
-  cam_R_WB_suggested_.col(0) = right; // body +X
-  cam_R_WB_suggested_.col(1) = up2;   // body +Y
-  cam_R_WB_suggested_.col(2) = f;     // body +Z (optical axis)
+  // Convert to body orientation using extrinsics
+  // R_BC is "camera->body", so R_CB = R_BC.transpose()
+  Eigen::Matrix3d R_CB = rotation_BC.transpose();
+  cam_R_WB_suggested_ = R_WC * R_CB;
 
-  // --- 5) Small random yaw perturbation about +Z (optical axis) ---
-  const double yaw_pert = std::uniform_real_distribution<double>(
-      -15.0*M_PI/180.0, 15.0*M_PI/180.0)(rng);
-  const double c = std::cos(yaw_pert), s = std::sin(yaw_pert);
-  Eigen::Matrix3d Rz;
-  Rz << c,-s,0,
-        s, c,0,
-        0, 0,1;
-
-  // Apply in camera body frame
-  cam_R_WB_suggested_ = cam_R_WB_suggested_ * Rz;
+  // --- 5) Optional small roll perturbation about optical axis ---
+  // Axis of roll = optical axis in body frame
+  std::mt19937 rng2(seed ? seed+1337 : std::random_device{}());
+  const double roll_pert = std::uniform_real_distribution<double>(
+      -15.0*M_PI/180.0, 15.0*M_PI/180.0)(rng2);
+  Eigen::AngleAxisd rollAA(roll_pert, Eigen::Vector3d::UnitZ());
+  cam_R_WB_suggested_ = cam_R_WB_suggested_ * rollAA.toRotationMatrix();
 }
 
 void LissajousTrajectory::randomizePhases_(unsigned seed) {
