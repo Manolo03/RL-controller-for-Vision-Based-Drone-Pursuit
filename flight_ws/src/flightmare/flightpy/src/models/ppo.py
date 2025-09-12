@@ -345,6 +345,7 @@ class PPO(OnPolicyAlgorithm):
                 "time",
             ]
             + self.eval_env.reward_names
+            + [ "bbox_0", "bbox_1", "bbox_2", "bbox_3"]
         )
         traj_df = pd.DataFrame(columns=columns)
         max_ep_length = 2900
@@ -368,8 +369,13 @@ class PPO(OnPolicyAlgorithm):
             action = self.eval_env.get_quad_act()
 
             flight_mode = np.zeros(shape=(self.eval_env.num_envs, 1))
+            bbox = np.zeros(shape=(self.eval_env.num_envs, 4))
             for i in range(self.eval_env.num_envs):
                 flight_mode[i] = info[i]["extra_info"]["flightmode"]
+                bbox[i, 0] = info[i]["extra_info"]["bbox_0"]
+                bbox[i, 1] = info[i]["extra_info"]["bbox_1"]
+                bbox[i, 2] = info[i]["extra_info"]["bbox_2"]
+                bbox[i, 3] = info[i]["extra_info"]["bbox_3"]
 
                 if flight_mode[i] == 1:
                     crash += 1
@@ -400,7 +406,8 @@ class PPO(OnPolicyAlgorithm):
                     env_ids,
                     done[:, None],
                     flight_mode,
-                    detailed_rewards
+                    detailed_rewards,
+                    bbox,
                 )
             ).squeeze()
             data_list.append(data)

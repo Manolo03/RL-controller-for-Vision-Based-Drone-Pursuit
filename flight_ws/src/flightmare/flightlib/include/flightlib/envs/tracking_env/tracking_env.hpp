@@ -44,7 +44,7 @@ enum RacingState : int {
   kObsOme = 12,
   kObsPrevAct = 15, // 4
   // kObsActorPos = 19, // 3
-  kObsBBox = 19, // 3
+  kObsBBox = 19, // 4
 
   kNObsPos = 3,
   kNObsRot = 6,

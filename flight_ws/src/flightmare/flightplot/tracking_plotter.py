@@ -72,7 +72,7 @@ class TrackingPlotter:
     def plot_2d(self):
         # Make 4x3 subplot matrix with shared x-axis
         fig = make_subplots(
-            rows=4,
+            rows=6,
             cols=12,
             specs=[
                 [
@@ -106,8 +106,24 @@ class TrackingPlotter:
                     None,
                     None,
                 ]
+            ] * 2 +
+            [
+                [
+                    {"colspan": 4},
+                    None,
+                    None,
+                    None,
+                    {"colspan": 4},
+                    None,
+                    None,
+                    None,
+                    {"colspan": 4},
+                    None,
+                    None,
+                    None,
+                ]
             ],
-            subplot_titles=9 * [None] + ["Thrust", "wx", "wy", "wz"],
+            subplot_titles=9 * [None] + ["Thrust", "wx", "wy", "wz", "l2", "dx", "dy", "dz"],
             shared_xaxes=True,
             vertical_spacing=0.1,
             horizontal_spacing=0.05,
@@ -131,16 +147,16 @@ class TrackingPlotter:
         # BUT FOR THIS YOU MUST ALSO INCLUDE IT IN THE OUTPUT
         # FOR EXAMPLE, THROUGH THE EXTRA INFO MECHANISM.
         # Add traces for position of other drone
-        #  for axis_idx, axis_name in enumerate("xyz"):
-            #  trace = go.Scatter(
-                #  y=self.data[f"other_pos_{axis_name}"],
-                #  mode="lines",
-                #  line=dict(color=self._get_G10_color(1)),
-                #  legendgroup="other",
-                #  name="Other Drone",
-                #  showlegend=axis_idx == 0,
-            #  )
-            #  fig.add_trace(trace, row=1, col=4 * axis_idx + 1)
+        for axis_idx, axis_name in enumerate("xyz"):
+            trace = go.Scatter(
+                y=self.data[f"actor_p{axis_name}"],
+                mode="lines",
+                line=dict(color=self._get_G10_color(1)),
+                legendgroup="other",
+                name="Other Drone",
+                showlegend=axis_idx == 0,
+            )
+            fig.add_trace(trace, row=1, col=4 * axis_idx + 1)
 
         # Add traces for control
         for axis_idx, axis_name in enumerate(["c", "wx", "wy", "wz"]):
@@ -154,13 +170,60 @@ class TrackingPlotter:
             )
             fig.add_trace(trace, row=4, col=3 * axis_idx + 1)
 
+        cam = np.array([self.data["px"], self.data["py"], self.data["pz"]])
+        act = np.array([self.data["actor_px"], self.data["actor_py"], self.data["actor_pz"]])
+        norm = np.linalg.norm(cam - act, axis=0)
+        trace = go.Scatter(
+            y=norm,
+            mode="lines",
+            line=dict(color=self._get_G10_color(3)),
+            legendgroup="tracker",
+            name="Distance",
+            showlegend=True,
+        )
+        fig.add_trace(trace, row=5, col=1)
+
+        for axis_idx, axis_name in enumerate("xyz"):
+            trace = go.Scatter(
+                y=self.data[f"actor_p{axis_name}"] - self.data[f"p{axis_name}"],
+                mode="lines",
+                line=dict(color=self._get_G10_color(3)),
+                legendgroup="tracker",
+                name="Distance",
+                showlegend=False,
+            )
+            fig.add_trace(trace, row=5, col=(3 * (axis_idx + 1)) + 1)
+
+        bboxes = np.vstack((self.data["bbox_0"], self.data["bbox_1"], self.data["bbox_2"], self.data["bbox_3"]))
+        centers = (bboxes[:2, :] + bboxes[2:, :])/2
+        times = np.arange(len(centers))
+
+        trace = go.Scatter(
+            x=centers[:, 0],
+            y=centers[:, 1],
+            mode="lines+markers",
+            marker=dict(
+                color=times,            # use index/time for color
+                colorscale="Viridis",  # choose any Plotly colorscale (Viridis, Plasma, Jet, etc.)
+                size=2,
+                colorbar=dict(title="Time")
+            ),
+            line=dict(color="lightgray"),
+            legendgroup="bboxes",
+            name="centers",
+            showlegend=True,
+        )
+        fig.add_trace(trace, row=6, col=1)
+
         fig.update_layout(
             yaxis_title="Position",
             yaxis4_title="Velocity",
             yaxis7_title="Acceleration",
             yaxis10_title="Control",
+            yaxis14_title="Tracking Perf",
+            yaxis18_title="BBox",
             showlegend=True,
-            height=900,
+            height=3600,
         )
         st.plotly_chart(fig, use_container_width=True)
 

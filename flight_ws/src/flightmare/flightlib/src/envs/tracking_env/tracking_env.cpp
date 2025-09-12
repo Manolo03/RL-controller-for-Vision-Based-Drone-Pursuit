@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <ctime>
+#include <exception>
 #include <fstream>
 #include <iomanip>
 #include <memory>
@@ -473,6 +474,14 @@ bool TrackingEnv::getObs(Ref<Vector<>> obs) {
   bb_norm[0] /= W; bb_norm[2] /= W;
   bb_norm[1] /= H; bb_norm[3] /= H;
 
+  if (bb_norm[0] < 0 || bb_norm[0] > 1 ||
+      bb_norm[1] < 0 || bb_norm[1] > 1 ||
+      bb_norm[2] < 0 || bb_norm[2] > 1 ||
+      bb_norm[3] < 0 || bb_norm[3] > 1 ) {
+    assert(false);
+  }
+
+
   obs.segment<tre::kNObsBBox>(tre::kObsBBox) = last_bbox_valid_
       ? bb_norm
       : Eigen::Vector4d::Zero();
@@ -627,6 +636,28 @@ bool TrackingEnv::isTerminalState(Scalar& reward) const {
 void TrackingEnv::updateExtraInfo(void) {
   extra_info_["flightmode"] = flight_mode_;
   extra_info_["time"] = agi_cmd_.t;
+
+  const Scalar W = camera_->getWidth();
+  const Scalar H = camera_->getHeight();
+  Eigen::Vector4d bb_norm = last_bbox_px_;
+
+  // Normalize it
+  bb_norm[0] /= W; bb_norm[2] /= W;
+  bb_norm[1] /= H; bb_norm[3] /= H;
+
+  if (bb_norm[0] < 0 || bb_norm[0] > 1 ||
+      bb_norm[1] < 0 || bb_norm[1] > 1 ||
+      bb_norm[2] < 0 || bb_norm[2] > 1 ||
+      bb_norm[3] < 0 || bb_norm[3] > 1 ) {
+    assert(false);
+  }
+
+
+  auto bbox = last_bbox_valid_ ? bb_norm : Eigen::Vector4d::Zero();
+  extra_info_["bbox_0"] = bbox[0];
+  extra_info_["bbox_1"] = bbox[1];
+  extra_info_["bbox_2"] = bbox[2];
+  extra_info_["bbox_3"] = bbox[3];
 }
 
 void TrackingEnv::curriculumUpdate(void) {}
