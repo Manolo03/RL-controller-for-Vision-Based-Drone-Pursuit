@@ -473,11 +473,8 @@ bool TrackingEnv::getObs(Ref<Vector<>> obs) {
   bb_norm[0] /= W; bb_norm[2] /= W;
   bb_norm[1] /= H; bb_norm[3] /= H;
 
-  // Convert to top left, width, and height
-  const Eigen::Vector4d bb_xywh = {bb_norm[0], bb_norm[1], (bb_norm[2] - bb_norm[0]), (bb_norm[3] - bb_norm[1])};
-
   obs.segment<tre::kNObsBBox>(tre::kObsBBox) = last_bbox_valid_
-      ? bb_xywh
+      ? bb_norm
       : Eigen::Vector4d::Zero();
 
   appendObsBufferToObs(obs);
