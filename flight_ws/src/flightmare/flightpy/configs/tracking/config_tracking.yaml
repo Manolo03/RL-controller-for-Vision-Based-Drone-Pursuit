@@ -98,7 +98,7 @@ extra_infos:
     - "time"
 
 rgb_camera:
-  r_BC: [ 0.0, -90.0, 0.0 ] # rotational angle (roll, pitch, yaw) of the camera in degree.
+  r_BC: [ 0.0, 90.0, 0.0 ] # rotational angle (roll, pitch, yaw) of the camera in degree.
   r_randomization: [ 0.0, 0.0, 0.0 ]  # uniform randomization of camera rotation in degree
   camera_config: tracking/offboard_small_ds
 
