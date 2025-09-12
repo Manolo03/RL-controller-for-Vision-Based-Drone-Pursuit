@@ -56,8 +56,9 @@ enum RacingState : int {
   kBufObsStart = 15, // End of current state. Everything else is persisted for simplicity
   kNBufObs = 4 + kNObsBBox, // + kNObsPos // Dimension of observations to save (prev action + actor pos)
   kObsBufferLength = 2, // Time length of the buffer. 0 means it's disabled
+  kAvgEnabled = 1,
 
-  kNObs = kBufObsStart + kNBufObs * (kObsBufferLength+1)
+  kNObs = kBufObsStart + (kNBufObs * (kObsBufferLength+1)) + (kNBufObs * kAvgEnabled)
 
 };
 
@@ -113,6 +114,8 @@ class TrackingEnv : public EnvBase {
   void logStepCSV(const std::string &log_dir, const int episode_id,const bool append);
 
   void placeCameraDrone(const Matrix<3, 2>& bounds, unsigned seed);
+
+  void addAvgObs(Ref<Vector<>> obs);
   // ----------------------------------------------
 
   std::random_device rd;

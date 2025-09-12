@@ -1,6 +1,8 @@
 #include "flightlib/envs/tracking_env/tracking_env.hpp"
 
+#include <agilib/math/types.hpp>
 #include <algorithm>
+#include <cassert>
 #include <cstdlib>
 #include <ctime>
 #include <exception>
@@ -442,6 +444,25 @@ bool TrackingEnv::appendObsBufferToObs(Ref<Vector<>> obs) {
   return true;
 }
 
+void TrackingEnv::addAvgObs(Ref<Vector<>> obs) {
+
+  size_t currEnd = tre::kBufObsStart;
+  size_t actual_end = tre::kBufObsStart + (trackingenv::kNBufObs * (trackingenv::kObsBufferLength +1));
+  Vector<tre::kNBufObs> averageObs = Vector<tre::kNBufObs>::Zero();
+
+  if (tre::kAvgEnabled) {
+    for (size_t i = 0; i < tre::kObsBufferLength + 1; ++i) {
+      averageObs += obs.segment<tre::kNBufObs>(currEnd);
+      currEnd += tre::kNBufObs;
+    }
+    averageObs /= (tre::kObsBufferLength + 1);
+    assert(actual_end == currEnd);
+  }
+
+  obs.segment<tre::kNBufObs>(actual_end) = averageObs;
+
+}
+
 bool TrackingEnv::getObs(Ref<Vector<>> obs) {
   ScopedTicToc scoped_tic{obs_timer};
   if (obs.size() != tre::kNObs) {
@@ -493,6 +514,7 @@ bool TrackingEnv::getObs(Ref<Vector<>> obs) {
 
   appendObsBufferToObs(obs);
   addToObsBuffer(obs);
+  addAvgObs(obs);
 
   if (!obs.array().isFinite().all()) {
     logger_.error("Observation is not finite");
