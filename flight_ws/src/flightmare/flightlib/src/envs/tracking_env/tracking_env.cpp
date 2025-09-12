@@ -52,7 +52,7 @@ TrackingEnv::TrackingEnv()
                 0) {}
 
 TrackingEnv::TrackingEnv(const std::string& cfg, const int env_id)
-  : EnvBase(env_id) {
+  : EnvBase(env_id), gen(rd()), noise_dist(-5, 5) {
   if (!(file_exists(cfg))) {
     logger_.info("Loading environment from string");
     load(Yaml(cfg));
@@ -469,6 +469,11 @@ bool TrackingEnv::getObs(Ref<Vector<>> obs) {
   const Scalar W = camera_->getWidth();
   const Scalar H = camera_->getHeight();
   Eigen::Vector4d bb_norm = last_bbox_px_;
+
+  bb_norm[0] += std::clamp(noise_dist(gen), 0.0, W-1.0);
+  bb_norm[1] += std::clamp(noise_dist(gen), 0.0, H-1.0);
+  bb_norm[2] += std::clamp(noise_dist(gen), 0.0, W-1.0);
+  bb_norm[3] += std::clamp(noise_dist(gen), 0.0, H-1.0);
 
   // Normalize it
   bb_norm[0] /= W; bb_norm[2] /= W;

@@ -115,6 +115,10 @@ class TrackingEnv : public EnvBase {
   void placeCameraDrone(const Matrix<3, 2>& bounds, unsigned seed);
   // ----------------------------------------------
 
+  std::random_device rd;
+  std::mt19937 gen;
+  std::uniform_real_distribution<> noise_dist;
+
 
   // ------ Load parameters from the YAML file ------
   bool load(const Yaml &env_cfg) override;
