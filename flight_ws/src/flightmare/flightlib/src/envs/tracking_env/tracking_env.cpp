@@ -258,41 +258,13 @@ bool TrackingEnv::reset() {
   //   0.8 * world_bounds_, max_t_, vel_max_, seed);
   // other_drone_quad_state_ = random_reference_->getStartSetpoint().state;
 
-
   // Create trajectory that internally picks actor start + suggested camera pose
-  std::unique_ptr<LissajousTrajectory> traj;
-  do {
-    // Place quad in the middle of the arena
-    agi_quad_state_.setZero();
-    agi_quad_state_.p =
-      world_bounds_.col(0) + 0.5 * (world_bounds_.col(1) - world_bounds_.col(0));
+  last_bbox_valid_ = false;
+  // 3. Find the bounding box from the camera drone perspective
+  camera_->updatePose(agi_quad_state_.R(), agi_quad_state_.p,
+                      Eigen::Vector3d::Zero());
 
-    if (!test_env_) {
-      // perturb starting point but "gently" except position
-      applyRandomState(1.0, 0.25, 0.2, 0.2);
-    }
-
-    unsigned seed = 1e6 * env_id_ + (unsigned)time(nullptr);
-    traj = std::make_unique<LissajousTrajectory>(
-        0.8 * world_bounds_, max_t_, vel_max_, seed,
-        agi_quad_state_.p, agi_quad_state_.R(), camera_->getRotation().transpose());
-
-    // 1. Actor initial state comes from trajectory
-    other_drone_quad_state_ = traj->getStartSetpoint().state;
-
-    // 2. Ego (camera drone) suggested placement/orientation
-    agi_quad_state_.p = traj->getSuggestedCameraPosition();
-    agi_quad_state_.R() = traj->getSuggestedCameraOrientation();
-
-
-    last_bbox_valid_ = false;
-    // 3. Find the bounding box from the camera drone perspective
-    camera_->updatePose(agi_quad_state_.R(), agi_quad_state_.p,
-                        Eigen::Vector3d::Zero());
-
-    last_bbox_valid_ = computeActorBBoxPixels_(last_bbox_px_);  // helper below
-
-  } while (!last_bbox_valid_); // Loop until a valid bounding box is found (TEMP workaround for weird issues)
+  last_bbox_valid_ = computeActorBBoxPixels_(last_bbox_px_);  // helper below
 
   // Apply trajectory to member
   random_reference_ = std::move(traj);
@@ -316,6 +288,9 @@ bool TrackingEnv::reset() {
   prev_pi_act_.setZero();
   current_episode_id_ += 1;
   step_counter_ = 0;
+
+  if (step_counter_ <= 2 && env_id_ <= 10 && current_episode_id_ <= 2) 
+    logStepCSV("/home/ubuntu/workspace/flight_ws/src/flightmare/flightpy/logs", current_episode_id_, true);
 
   flight_mode_ = tre::kFlying;
   return true;
