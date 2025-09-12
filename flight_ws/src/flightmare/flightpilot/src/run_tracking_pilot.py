@@ -18,6 +18,9 @@ from std_msgs.msg import Bool, String
 from detection_msgs.msg import BoundingBoxes, BoundingBox
 from scipy.spatial.transform import Rotation as R
 
+import matplotlib.pyplot as plt
+import matplotlib.patches as patches
+
 import time
 
 
@@ -103,6 +106,11 @@ class TrackingPilotMLP:
             tcp_nodelay=True,
         )
 
+        # Plot trigger subscriber
+        self.plot_sub_ = rospy.Subscriber(
+            "plot_state", Bool, self.plot_callback, queue_size=1
+        )
+
     def start_callback(self, start):
         self.start_rl_policy = start.data
         if self.start_rl_policy:
@@ -153,6 +161,9 @@ class TrackingPilotMLP:
         bbox = self.compute_actor_bbox(actor_p, actor_R,
                                        self.cam_p, self.R_CW,
                                        [xi, alpha, fx, fy, cx, cy], W, H)
+
+        self.last_bbox = bbox
+        
         bbox_norm = self.normalize_bbox(bbox, W, H)
 
         # Save as observation input (instead of raw actor pos)
@@ -254,6 +265,75 @@ class TrackingPilotMLP:
             cmd_msg.bodyrates.z = self.cmd[3]
             self.cmd_pub_.publish(cmd_msg)
             self.cmd_id += 1
+
+    def plot_callback(self, msg):
+        if not msg.data:
+            return  # Only plot on "True"
+
+        # --- Grab current state ---
+        cam_pos = self.cam_p
+        look_dir = self.R_CW.T @ np.array([0,0,1])   # camera optical axis in world
+        look_dir /= np.linalg.norm(look_dir)
+        act_pos = self.p_actor
+
+        # If bbox known
+        if hasattr(self, "last_bbox") and self.last_bbox is not None:
+            xmin, ymin, xmax, ymax = self.last_bbox
+        else:
+            xmin=ymin=xmax=ymax=0
+
+        # --- Build FOV cone ---
+        cone_length = 3.0
+        cone_angle = np.radians(30)
+        theta = np.linspace(0, 2*np.pi, 50)
+        h = np.linspace(0, cone_length, 20)
+        theta, h = np.meshgrid(theta, h)
+        r = h * np.tan(cone_angle)
+        x = r * np.cos(theta)
+        y = r * np.sin(theta)
+        z = h
+
+        def look_at_rotation(forward, up_hint=np.array([0,0,1])):
+            f = forward / np.linalg.norm(forward)
+            u = up_hint / np.linalg.norm(up_hint)
+            if abs(np.dot(f,u)) > 0.999:
+                u = np.array([0,1,0])
+            r = np.cross(u,f); r /= np.linalg.norm(r)
+            u2 = np.cross(f,r)
+            return np.column_stack((r,u2,f))
+
+        R = look_at_rotation(look_dir)
+        pts = np.vstack((x.ravel(), y.ravel(), z.ravel()))
+        rotated = R @ pts
+        x_rot = rotated[0].reshape(x.shape) + cam_pos[0]
+        y_rot = rotated[1].reshape(y.shape) + cam_pos[1]
+        z_rot = rotated[2].reshape(z.shape) + cam_pos[2]
+
+        # --- Plot ---
+        fig = plt.figure(figsize=(12,6))
+        ax = fig.add_subplot(121, projection="3d")
+        ax.scatter(*cam_pos, c="blue", s=80, label="Camera Drone")
+        ax.scatter(*act_pos, c="red", s=80, label="Actor Drone")
+        ax.quiver(*cam_pos, *look_dir, length=cone_length, color="blue")
+        ax.plot_surface(x_rot, y_rot, z_rot, color="cyan", alpha=0.2)
+        ax.set_xlabel("X"); ax.set_ylabel("Y"); ax.set_zlabel("Z")
+        ax.set_box_aspect([1,1,1])
+        ax.set_title("3D World View")
+        ax.legend()
+
+        ax2 = fig.add_subplot(122)
+        IMG_W, IMG_H = self.camera_config["cam0"]["resolution"]
+        ax2.set_xlim([0, IMG_W])
+        ax2.set_ylim([0, IMG_H])
+        rect = patches.Rectangle((xmin, ymin), xmax-xmin, ymax-ymin,
+                                 linewidth=2, edgecolor="r", facecolor="none")
+        ax2.add_patch(rect)
+        ax2.set_title("Image Plane with Actor Bounding Box")
+        ax2.set_xlabel("u [px]"); ax2.set_ylabel("v [px]")
+
+        plt.tight_layout()
+        plt.savefig(f"plot_{self.cmd_id:05d}.png")
+        plt.close(fig)
 
     def save_data(
         self,
