@@ -242,9 +242,10 @@ bool TrackingEnv::reset() {
 
   unsigned seed = 1e6 * env_id_ + (unsigned)time(nullptr);
   const Vector<tre::kNObsPos> ctr = agi_quad_state_.p;
-  random_reference_ = std::make_unique<LissajousTrajectory>(
-    0.8 * world_bounds_, max_t_, vel_max_, seed,
-    agi_quad_state_.p, agi_quad_state_.R()); // Init in front of the camera drone
+  random_reference_ = std::make_shared<ActorDronePath>(shrinkCentered(world_bounds_, 0.8), max_t_, vel_max_, seed); // Init in front of the camera drone
+  // random_reference_ = std::make_unique<LissajousTrajectory>(
+  //   0.8 * world_bounds_, max_t_, vel_max_, seed,
+  //   agi_quad_state_.p, agi_quad_state_.R()); // Init in front of the camera drone
   // random_reference_ = std::make_unique<LissajousTrajectory>(0.8 * world_bounds_, max_t_, vel_max_, seed); 
   // random_reference_ = std::make_unique<WaypointRandomTrajectory>(
   //   0.8 * world_bounds_, max_t_, vel_max_, seed);
@@ -334,11 +335,18 @@ bool TrackingEnv::getObs(Ref<Vector<>> obs) {
   const Scalar W = camera_->getWidth();
   const Scalar H = camera_->getHeight();
   Eigen::Vector4d bb_norm = last_bbox_px_;
+
+  // Normalize it
   bb_norm[0] /= W; bb_norm[2] /= W;
   bb_norm[1] /= H; bb_norm[3] /= H;
 
+  // Convert to top left, width, and height
+  const Eigen::Vector4d bb_xywh = {bb_norm[0], bb_norm[1], (bb_norm[2] - bb_norm[0]), (bb_norm[3] - bb_norm[1])};
+  std::cout << bb_norm.transpose() << std:: endl;
+  std::cout << bb_xywh.transpose() << std:: endl;
+
   obs.segment<tre::kNObsBBox>(tre::kObsBBox) = last_bbox_valid_
-      ? bb_norm
+      ? bb_xywh
       : Eigen::Vector4d::Zero();
 
   appendObsBufferToObs(obs);
