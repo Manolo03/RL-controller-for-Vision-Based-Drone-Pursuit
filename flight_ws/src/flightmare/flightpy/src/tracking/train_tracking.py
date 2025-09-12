@@ -103,7 +103,7 @@ def main():
         model.load_policy(policy_path)
 
     # train the model
-    model.learn(total_timesteps=int(2 * 1e8), log_interval=(10, 100, 10), env_cfg=cfg) # TODO multiplied by 2 to get 8000 iterations
+    model.learn(total_timesteps=int(1 * 1e8), log_interval=(10, 100, 10), env_cfg=cfg) # TODO multiplied by 2 to get 8000 iterations
 
 
 if __name__ == "__main__":
