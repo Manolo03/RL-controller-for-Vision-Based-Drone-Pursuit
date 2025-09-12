@@ -289,8 +289,8 @@ bool TrackingEnv::reset() {
   current_episode_id_ += 1;
   step_counter_ = 0;
 
-  if (step_counter_ <= 2 && env_id_ <= 10 && current_episode_id_ <= 2) 
-    logStepCSV("/home/ubuntu/workspace/flight_ws/src/flightmare/flightpy/logs", current_episode_id_, true);
+  // if (step_counter_ <= 2 && env_id_ <= 10 && current_episode_id_ <= 2) 
+  //   logStepCSV("/home/ubuntu/workspace/flight_ws/src/flightmare/flightpy/logs", current_episode_id_, true);
 
   flight_mode_ = tre::kFlying;
   return true;
