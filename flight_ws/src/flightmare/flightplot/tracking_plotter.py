@@ -196,7 +196,7 @@ class TrackingPlotter:
 
         bboxes = np.vstack((self.data["bbox_0"], self.data["bbox_1"], self.data["bbox_2"], self.data["bbox_3"]))
         centers = (bboxes[:2, :] + bboxes[2:, :])/2
-        times = np.arange(len(centers))
+        times = np.arange(centers.shape[1])
 
         trace = go.Scatter(
             x=centers[0, :],
