@@ -28,6 +28,7 @@ class TrackingPilotMLP:
     PERSISTENT_OBS_DIM = 8
     # PERSISTENT_OBS_DIM = 7 # for state tracking task
     OBSERVATION_BUFFER_LENGTH = 2
+    AVERAGING_ENABLED = True
 
     def __init__(self, policy, quad_config, env_config, camera_config, mean_obs, var_obs):
         self.policy = policy
@@ -163,16 +164,20 @@ class TrackingPilotMLP:
                                        [xi, alpha, fx, fy, cx, cy], W, H)
 
         self.last_bbox = bbox
-        
+
         bbox_norm = self.normalize_bbox(bbox, W, H)
 
         # Save as observation input (instead of raw actor pos)
         self.prev_cmd = self.cmd
+        all_concat = np.vstack((np.concatenate([self.prev_cmd, bbox_norm]), *(o for o in reversed(self.observation_buffer))))
+        average_obs = np.average(all_concat, axis=0)
+        breakpoint()
         obs_vec = np.concatenate([
             self.state_obs,
             self.prev_cmd,
             bbox_norm,   # <- instead of self.p_actor
-            *(o for o in reversed(self.observation_buffer))
+            *(o for o in reversed(self.observation_buffer)),
+            average_obs
         ])[np.newaxis, :]
         self.observation_buffer.append(np.concatenate([self.prev_cmd, bbox_norm]))
 
@@ -238,6 +243,8 @@ class TrackingPilotMLP:
 
         #obs = np.concatenate([self.state_obs,self.prev_cmd])[np.newaxis, :]
         toSaveObs = (self.prev_cmd, self.p_actor)
+        aveg_obs = np.average(np.vstack([*toSaveObs, *(o for o in reversed(self.observation_buffer))]), axis=1)
+
         obs = np.concatenate([self.state_obs, *toSaveObs, *(o for o in reversed(self.observation_buffer))])[np.newaxis, :]
         self.observation_buffer.append(np.concatenate([*toSaveObs]))
 
