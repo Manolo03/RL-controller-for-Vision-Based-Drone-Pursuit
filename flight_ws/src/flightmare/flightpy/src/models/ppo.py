@@ -347,7 +347,7 @@ class PPO(OnPolicyAlgorithm):
             + self.eval_env.reward_names
         )
         traj_df = pd.DataFrame(columns=columns)
-        max_ep_length = 1000
+        max_ep_length = 3000
 
         obs = self.eval_env.reset(random_mode=False)
         crash = 0
