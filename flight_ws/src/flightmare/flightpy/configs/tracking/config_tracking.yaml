@@ -70,12 +70,12 @@ rewards:
 
   coeffs:
     pos_tracking_coeff_xy: 2.0
-    pos_tracking_coeff_z: 2.0 
-    bbox_center_offset_coeff: 1.0 # TODO set
-    bbox_center_motion_coeff: 0.05 # TODO set
+    pos_tracking_coeff_z: 1.0 
+    bbox_center_offset_coeff: 0.5 # TODO set 
+    bbox_center_motion_coeff: 0.0 # TODO set 0.05
     lin_vel_tracking_coeff: 0
     ang_vel_tracking_coeff: 0 
-    lin_vel_tracking_actor_camera_coeff: -0.2
+    lin_vel_tracking_actor_camera_coeff: 0
     thrust_tracking_coeff:  -0.02 
     body_rate_tracking_coeff: -0.04 
     thrust_rate_coeff: 0 #-5e-3

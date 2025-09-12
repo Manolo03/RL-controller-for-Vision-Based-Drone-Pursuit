@@ -524,7 +524,7 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
     Eigen::Vector2d center_img = {0.5, 0.5}; // normalized image center
 
     const Scalar d_center = (center_bb - center_img).lpNorm<1>();
-    bbox_center_offset_reward = bbox_center_offset_coeff_ * std::exp(-(d_center * d_center) / (2.0 * 0.3 * 0.3 )); // TODO tune the gaussian parameters
+    bbox_center_offset_reward = bbox_center_offset_coeff_ *  ( 6.0 * std::exp(-(d_center * d_center) * 2.0) - 5.0); // TODO tune the gaussian parameters
   }
 
 
