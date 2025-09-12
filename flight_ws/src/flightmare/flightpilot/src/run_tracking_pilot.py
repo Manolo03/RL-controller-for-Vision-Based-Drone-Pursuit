@@ -134,13 +134,6 @@ class TrackingPilotMLP:
         rotation_matrix = R.from_quat(attitude).as_matrix().reshape((9,), order="F")[:6]
         self.state_obs = np.concatenate((position, rotation_matrix, velocity, omega))
 
-    def actor_callback(self, data):
-        self.p_actor = np.array([
-            data.pose.position.x,
-            data.pose.position.y,
-            data.pose.position.z
-        ])
-
     def actor_callback_bbox(self, data):
         # Actor (target drone) state
         actor_p = np.array([data.pose.position.x,
