@@ -30,8 +30,9 @@ namespace tre = trackingenv;
 
 static Scalar h_of(Scalar x, Scalar d_des=1.5) {
   const Scalar ax = std::abs(x);
+  const Scalar d = std::abs(ax - d_des);
   return (ax < d_des)
-        ? - 3.0 * std::abs(ax - d_des) + 1.0
+        ? 8 * std::exp(-(d * d) * 0.5) - 7
         : Scalar(0.0);
 }
 
@@ -39,7 +40,7 @@ static Scalar p_of(Scalar x, Scalar d_des=1.5) {
   const Scalar ax = std::abs(x);
   const Scalar d = std::abs(ax - d_des);
   return (ax >= d_des)
-        ? std::exp(-(d * d) / (2.0 * 0.4 * 0.4))
+        ? std::exp(-(d * d) * 0.4)
         : Scalar(0.0);
 }
 
@@ -391,7 +392,7 @@ bool TrackingEnv::computeReward(Ref<Vector<>> reward) {
 
 
   // Position Tracking Rewards
-  const Scalar d_des = 1.5;
+  const Scalar d_des = 1.6;
 
   const Eigen::Vector3d delta = agi_quad_state_.p - other_drone_quad_state_.p;
 
