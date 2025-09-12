@@ -29,14 +29,15 @@ namespace tre = trackingenv;
 static Scalar h_of(Scalar x, Scalar d_des=1.5) {
   const Scalar ax = std::abs(x);
   return (ax < d_des)
-        ? std::exp(-Scalar(3.0) * std::abs(ax - d_des))
+        ? - 3.0 * std::abs(ax - d_des) + 1.0
         : Scalar(0.0);
 }
 
 static Scalar p_of(Scalar x, Scalar d_des=1.5) {
   const Scalar ax = std::abs(x);
+  const Scalar d = std::abs(ax - d_des);
   return (ax >= d_des)
-        ? std::exp(-std::abs(ax - d_des))
+        ? std::exp(-(d * d) / (2.0 * 0.4 * 0.4))
         : Scalar(0.0);
 }
 
