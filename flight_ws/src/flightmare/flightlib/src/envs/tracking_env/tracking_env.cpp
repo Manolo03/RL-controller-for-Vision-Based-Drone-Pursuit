@@ -445,19 +445,20 @@ bool TrackingEnv::appendObsBufferToObs(Ref<Vector<>> obs) {
 }
 
 void TrackingEnv::addAvgObs(Ref<Vector<>> obs) {
+  if (!tre::kAvgEnabled) {
+    return;
+  }
 
   size_t currEnd = tre::kBufObsStart;
   size_t actual_end = tre::kBufObsStart + (trackingenv::kNBufObs * (trackingenv::kObsBufferLength +1));
   Vector<tre::kNBufObs> averageObs = Vector<tre::kNBufObs>::Zero();
 
-  if (tre::kAvgEnabled) {
-    for (size_t i = 0; i < tre::kObsBufferLength + 1; ++i) {
-      averageObs += obs.segment<tre::kNBufObs>(currEnd);
-      currEnd += tre::kNBufObs;
-    }
-    averageObs /= (tre::kObsBufferLength + 1);
-    assert(actual_end == currEnd);
+  for (size_t i = 0; i < tre::kObsBufferLength + 1; ++i) {
+    averageObs += obs.segment<tre::kNBufObs>(currEnd);
+    currEnd += tre::kNBufObs;
   }
+  averageObs /= (tre::kObsBufferLength + 1);
+  assert(actual_end == currEnd);
 
   obs.segment<tre::kNBufObs>(actual_end) = averageObs;
 
