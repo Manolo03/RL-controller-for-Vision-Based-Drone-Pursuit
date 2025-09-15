@@ -1,0 +1,43 @@
+quadrotor: "offboard_vision.yaml"
+
+delay: 0.02
+controller:
+  # name: "Betaflight"
+  # file: "offboard_llc_betaflight_no_ipart.yaml"
+  name: "Betaflight"
+  file: "offboard_llc_betaflight.yaml"
+  # name: "PD"
+  # file: "llc_pd.yaml"
+  # name: "Simple"
+  # file: "llc_simple.yaml"
+integrator:
+  name: "RK4"
+  step_size: 0.001
+
+imu:
+  enable: 0
+  file: "imu.yaml"
+
+# Dynamics Pipeline
+model_pipeline:
+  - type: "ModelInit"
+    file: "model_init.yaml"
+  - type: "ModelMotor"
+    file: "offboard_model_motor.yaml"
+  - type: "ModelBattery"
+    file: "offboard_model_battery_4s.yaml"
+  - type: "ModelRotorSimple"
+    file: "model_rotor_simple.yaml"
+  - type: "ModelRotorSimpleAugmentation"
+    file: "offboard_model_rotor_simple_augmentation.yaml"
+#  - type: "ModelRotorBEM"
+#    file: "offboard_model_rotor_bem.yaml"
+#  - type: "ModelBodyDrag"
+#    file: "offboard_model_body_drag.yaml"
+  - type: "ModelScale"          
+    # Set the scaling factors in the quadrotor model or through the code (RL training)
+  - type: "ModelRigidBody"
+    file: "model_rigid_body.yaml"
+
+
+

@@ -1,0 +1,9 @@
+# Parameters can be identified using new thrust mapping scripts
+# To give the motor perfect efficiency, set linear and sixth to 0 and drag = cubic
+time_constant : 0.030
+inertia : 5.64e-6
+pwr_coeff_drag : 1.853e-08
+pwr_coeff_linear : 5.236e-03
+pwr_coeff_cubic : 1.894e-08
+pwr_coeff_sixth : 1.952e-20
+

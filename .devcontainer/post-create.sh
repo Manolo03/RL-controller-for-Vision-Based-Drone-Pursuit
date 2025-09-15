@@ -5,3 +5,5 @@ echo "Symlinking flight_ws/"
 cd /home/ubuntu
 rm -rf flight_ws
 ln -s /home/ubuntu/workspace/flight_ws /home/ubuntu/flight_ws
+rm -rf catkin_ws
+ln -s /home/ubuntu/workspace/catkin_ws /home/ubuntu/catkin_ws

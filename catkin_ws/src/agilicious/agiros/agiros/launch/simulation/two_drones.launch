@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<launch>
+  <!-- Actor drone -->
+  <include file="$(find agiros)/launch/simulation/agisim.launch">
+    <arg name="quad_name" value="actor_7"/>
+    <arg name="simulation_config" value="offboard_simulation.yaml"/>
+    <arg name="is_server" value="True"/>
+    <arg name="rviz" value="True"/>
+  </include>
+
+  <!-- Camera drone -->
+  <group ns="camera_7">
+    <node name="agiros_pilot"
+          pkg="agiros"
+          type="agisim_node"
+          output="screen"
+          respawn="true">
+      <param name="agi_param_dir" value="$(find agilib)/params"/>
+      <param name="ros_param_dir" value="$(find agiros)/parameters"/>
+      <param name="simulator_config" value="kolibri_simulation.yaml"/>
+      <param name="pilot_config" value="simple_sim_pilot.yaml"/>
+      <param name="real_time_factor" value="1.0"/>
+      <param name="is_server" value="False"/>
+    </node>
+
+    <node name="agiros_gui"
+          pkg="rqt_gui"
+          type="rqt_gui"
+          args="-s agiros_gui.basic_flight.BasicFlight --args --quad_name camera_7"
+          output="screen"
+          respawn="true"/>
+  </group>
+</launch>
+

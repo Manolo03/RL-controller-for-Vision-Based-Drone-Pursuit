@@ -1,0 +1,27 @@
+PID:
+  kp_roll: 40.0
+  ki_roll: 0.0
+  kd_roll: 20.0
+  kp_pitch: 40.0
+  ki_pitch: 0.0
+  kd_pitch: 20.0
+  kp_yaw: 30.0
+  ki_yaw: 0.0
+  kd_yaw: 0.0
+
+Throttle:
+  min_throttle_pwm: 1070
+  max_throttle_pwm: 1950
+  dshot_offset: 0.055
+
+Filter:
+  gyro_lowpass_freq: 250.0
+  dterm_lowpass_freq: 170.0
+
+Omega:
+  omega_cmd_sqrt: 74.109
+  omega_cmd_lin: 0.23551
+  omega_volt: 58.829
+  omega_offset: -2113.4
+
+thrust_map: "quad6s_thrust_map.csv"

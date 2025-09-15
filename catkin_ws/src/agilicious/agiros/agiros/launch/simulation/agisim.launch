@@ -1,0 +1,47 @@
+<?xml version="1.0"?>
+<launch>
+  <arg name="quad_name" default="kolibri"/>
+  <arg name="use_joystick" default="False"/>
+  <arg name="real_time_factor" default="1.0"/>
+  <arg name="simulation_config" default="$(arg quad_name)_simulation.yaml"/>
+  <arg name="is_server" default="True"/>
+  <arg name="rviz" default="True"/>
+  <param name="/use_sim_time" value="False"/>
+
+
+  <group ns="$(arg quad_name)">
+    <node name="agiros_pilot" pkg="agiros" type="agisim_node" output="screen">
+      <param name="agi_param_dir" value="$(find agilib)/params"/>
+      <param name="ros_param_dir" value="$(find agiros)/parameters"/>
+      <param name="simulator_config" value="$(arg simulation_config)"/>
+      <param name="pilot_config" value="simple_sim_pilot.yaml"/>
+      <param name="real_time_factor" value="$(arg real_time_factor)"/>
+      <param name="is_server" value="$(arg is_server)"/>
+    </node>
+  </group>
+
+  <!-- Visualization -->
+  <group if="$(arg rviz)">
+    <node pkg="rviz" 
+      type="rviz" 
+      name="viz_face" 
+      args="-d $(find agiros)/resources/rviz/simulation.rviz"
+      ns="$(arg quad_name)"/>
+  </group>
+
+  <!-- GUI -->
+  <group ns="$(arg quad_name)">
+    <node name="agiros_gui" 
+      pkg="rqt_gui" 
+      type="rqt_gui"
+      args="-s agiros_gui.basic_flight.BasicFlight --args --quad_name $(arg quad_name)" 
+      output="screen"/>
+  </group>
+
+  <!-- Gamepad and RC Utility -->
+  <group if="$(arg use_joystick)">
+    <include file="$(find manual_flight_interface)/launch/manual_flight_interface.launch">
+      <arg name="quad_name" value="$(arg quad_name)"/>
+    </include>
+  </group>
+</launch>

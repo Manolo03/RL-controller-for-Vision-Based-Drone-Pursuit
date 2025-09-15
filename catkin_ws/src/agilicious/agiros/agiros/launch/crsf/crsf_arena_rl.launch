@@ -1,0 +1,70 @@
+<?xml version="1.0"?>
+<launch>
+    <arg name="quad_name"/>
+    <arg name="rviz" default="false"/>
+      <!--  -->
+  <arg name="manual_eval" default="False"/>
+  <arg name="trial_num" default="90"/>
+  <arg name="iter_num" default="3200"/>
+  <arg name="render" default="False"/>
+  <arg name="random_seed" default="0"/>
+
+  <arg name="use_bem_propeller_model" default="True"/>
+  <arg name="use_bem" default="True"/>
+  <arg name="low_level_controller" default="BetaFlight"/>
+  <arg name="use_joystick" default="False"/>
+  <param name="/use_sim_time" value="False"/>
+  <!--  -->
+
+    <!-- GUI -->
+    <node name="agiros_gui" pkg="rqt_gui" type="rqt_gui"
+          args="-s agiros_gui.basic_flight.BasicFlight --args
+        --quad_name $(arg quad_name)" output="screen"/>
+
+    <node pkg="tf"
+          type="static_transform_publisher"
+          name="realsense_is_world_broadcaster"
+          args="0 0 0 0 0 0 world camera_odom_frame 100"/>
+
+     <node pkg="vrpn_client_ros" type="vrpn_client_node" name="mocap" output="screen">
+       <param name="server" value="192.168.200.120"/>
+       <param name="update_frequency" value="400"/>
+       <param name="use_server_time" value="false"/>
+       <param name="broadcast_tf" value="true"/>
+       <param name="frame_id" value="world"/>
+       <param name="refresh_tracker_frequency" value="1"/>
+     </node>
+
+    <group ns="$(arg quad_name)">
+
+        <!-- controller -->
+        <node name="agiros_pilot" pkg="agiros" type="agiros" output="screen">
+            <param name="agi_param_dir" value="$(find agilib)/params"/>
+            <param name="ros_param_dir" value="$(find agiros)/parameters"/>
+            <param name="pilot_config" value="crsf_pilot.yaml"/>
+            <remap from="agiros_pilot/odometry_estimate" to="state_estimate"/>
+            <remap from="agiros_pilot/pose_estimate" to="/mocap/$(arg quad_name)/pose"/>
+        </node>
+
+    </group>
+    
+      <!-- <arg name=""> -->
+  <group ns="$(arg quad_name)">
+      <node pkg="flightpilot" type="run_rl_racing_pilot_mlp.py" name="flightpilot" output='screen'>
+            <param name="trial_num" value="$(arg trial_num)"/>
+            <param name="iter_num" value="$(arg iter_num)"/>
+            <param name="quad_name" value="$(arg quad_name)"/>
+            <param name="render" value="$(arg render)"/>
+            <param name="use_bem" value="$(arg use_bem)"/>
+            <param name="random_seed" value="$(arg random_seed)"/>
+      </node>
+  </group>
+
+    <!-- Visualization -->
+    <group if="$(arg rviz)">
+        <node pkg="rviz" type="rviz" name="viz_face" args="-d $(find agiros)/resources/rviz/arena.rviz"
+              ns="$(arg quad_name)">
+            <remap from="/optitrack/$(arg quad_name)" to="/$(arg quad_name)/vicon"/>
+        </node>
+    </group>
+</launch>

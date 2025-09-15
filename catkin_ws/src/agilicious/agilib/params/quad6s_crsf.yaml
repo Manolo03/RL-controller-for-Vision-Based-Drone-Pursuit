@@ -1,0 +1,6 @@
+port: /dev/ttyUSB0
+timeout: 0.1
+baudrate: 416666
+
+thrust_map:         quad6s_thrust_map.csv                    # filename of thrust map
+omega_max:          [1022.0, 1022.0, 524.0]           # [degree/s
