@@ -5,7 +5,8 @@
     <arg name="quad_name" value="actor_7"/>
     <arg name="simulation_config" value="offboard_simulation.yaml"/>
     <arg name="is_server" value="True"/>
-    <arg name="rviz" value="True"/>
+    <!-- Disabilito l'RViz di default -->
+    <arg name="rviz" value="False"/>
   </include>
 
   <!-- Camera drone -->
@@ -30,5 +31,10 @@
           output="screen"
           respawn="true"/>
   </group>
-</launch>
 
+  <!-- config personalized -->
+  <node pkg="rviz" 
+        type="rviz" 
+        name="viz_face" 
+        args="-d $(find agiros)/resources/rviz/two_drones.rviz"/>
+</launch>
