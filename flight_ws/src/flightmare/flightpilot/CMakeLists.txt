@@ -14,6 +14,12 @@ find_package(catkin_simple REQUIRED)
 catkin_python_setup()
 catkin_simple()
 
+catkin_install_python(PROGRAMS
+  src/go_to_pose_sender.py
+  DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+)
+
+
 include_directories(${catkin_INCLUDE_DIRS})
 
 ## catkin_simple helpers

@@ -171,7 +171,7 @@ class TrackingPilotMLP:
         self.prev_cmd = self.cmd
         all_concat = np.vstack((np.concatenate([self.prev_cmd, bbox_norm]), *(o for o in reversed(self.observation_buffer))))
         average_obs = np.average(all_concat, axis=0)
-        breakpoint()
+        #breakpoint()
         obs_vec = np.concatenate([
             self.state_obs,
             self.prev_cmd,
