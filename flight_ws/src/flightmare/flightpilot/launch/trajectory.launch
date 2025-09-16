@@ -1,0 +1,5 @@
+<launch>
+  <node pkg="flightpilot" type="trajectory_sender.py" name="trajectory" output="screen">
+    <param name="quad_name" value="actor_7"/>
+  </node>
+</launch>

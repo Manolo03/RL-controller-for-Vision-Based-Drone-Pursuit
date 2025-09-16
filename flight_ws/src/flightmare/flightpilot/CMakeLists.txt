@@ -16,6 +16,7 @@ catkin_simple()
 
 catkin_install_python(PROGRAMS
   src/go_to_pose_sender.py
+  src/trajectory_sender.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
