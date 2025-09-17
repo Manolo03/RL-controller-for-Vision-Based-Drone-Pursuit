@@ -4,10 +4,13 @@ Panels:
     Name: Displays
     Property Tree Widget:
       Expanded:
+        - /Grid1
         - /Odometry Camera Drone1/Shape1
         - /Odometry Actor Drone1
         - /Odometry Actor Drone1/Shape1
         - /Path Reference Actor Drone1
+        - /Grid2
+        - /Grid3
       Splitter Ratio: 0.618852436542511
     Tree Height: 705
   - Class: rviz/Selection
@@ -50,7 +53,7 @@ Visualization Manager:
         Y: 0
         Z: 0
       Plane: XY
-      Plane Cell Count: 10
+      Plane Cell Count: 15
       Reference Frame: <Fixed Frame>
       Value: true
     - Angle Tolerance: 0.10000000149011612
@@ -147,6 +150,42 @@ Visualization Manager:
       Topic: /actor_7/references/path
       Unreliable: false
       Value: true
+    - Alpha: 0.5
+      Cell Size: 1
+      Class: rviz/Grid
+      Color: 160; 160; 164
+      Enabled: true
+      Line Style:
+        Line Width: 0.029999999329447746
+        Value: Lines
+      Name: Grid
+      Normal Cell Count: 0
+      Offset:
+        X: 7.5
+        Y: 0
+        Z: 7.5
+      Plane: YZ
+      Plane Cell Count: 15
+      Reference Frame: <Fixed Frame>
+      Value: true
+    - Alpha: 0.5
+      Cell Size: 1
+      Class: rviz/Grid
+      Color: 160; 160; 164
+      Enabled: true
+      Line Style:
+        Line Width: 0.029999999329447746
+        Value: Lines
+      Name: Grid
+      Normal Cell Count: 0
+      Offset:
+        X: 0
+        Y: 7.5
+        Z: 7.5
+      Plane: XZ
+      Plane Cell Count: 15
+      Reference Frame: <Fixed Frame>
+      Value: true
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
@@ -175,7 +214,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz/Orbit
-      Distance: 18.73621940612793
+      Distance: 41.62995910644531
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -191,9 +230,9 @@ Visualization Manager:
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.48479634523391724
+      Pitch: 0.5247958898544312
       Target Frame: <Fixed Frame>
-      Yaw: 1.7703709602355957
+      Yaw: 4.030367851257324
     Saved: ~
 Window Geometry:
   Displays:
